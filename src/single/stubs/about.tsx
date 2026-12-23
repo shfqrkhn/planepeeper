@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 declare const __SOURCE_URL__: string;
+declare const __VERSION__: string;
 
 const link = "underline underline-offset-2 hover:text-foreground";
 const a = (href: string, text: string) => (
@@ -67,7 +68,7 @@ export function About() {
   return (
     <ScrollArea className="h-full">
       <div className="flex flex-col gap-3 p-5 pt-3 text-small leading-relaxed text-muted-foreground">
-        <h3 className="text-value font-medium text-foreground">PlanePeeper</h3>
+        <h3 className="text-value font-medium text-foreground">PlanePeeper {__VERSION__}</h3>
         <p>
           An unofficial build of {a("https://github.com/kewonit/aeris", "Aeris")}, the 3D
           flight tracker by kewonit, packed into one page for phones. The Aeris author does

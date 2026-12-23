@@ -236,9 +236,6 @@ export function airlineLogoCandidates(
   airlineName: string | null,
   callsign?: string | null,
 ): string[] {
-  // The single file ships no logo files; asking for one only fails.
-  if (process.env.NEXT_PUBLIC_SINGLE === "1") return [];
-
   const candidates: string[] = [];
 
   // ── 1. Direct logoSlug from ICAO lookup (highest priority) ──────────

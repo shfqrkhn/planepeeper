@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, normalizePath, type Plugin } from "vite";
@@ -5,6 +6,9 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 import { policy } from "./tools/single/csp.mjs";
 import { notices } from "./tools/single/notices.mjs";
 
+const { singleVersion } = JSON.parse(
+  readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+);
 const path = (p: string) => normalizePath(fileURLToPath(new URL(p, import.meta.url)));
 const bare = (id: string) => normalizePath(id).replace(/\.tsx?$/, "");
 
@@ -93,6 +97,7 @@ export default defineConfig({
     "process.env.AERIS_SINGLE_BACKUP": JSON.stringify(
       process.env.AERIS_SINGLE_BACKUP ?? "on",
     ),
+    __VERSION__: JSON.stringify(singleVersion),
     __SOURCE_URL__: JSON.stringify(
       process.env.AERIS_SOURCE_URL ?? "https://github.com/kewonit/aeris",
     ),

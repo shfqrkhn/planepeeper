@@ -1,4 +1,4 @@
-> **PlanePeeper** (the single-file build on this branch) is an unofficial build of Aeris. All credit for the app goes to [Aeris](https://github.com/kewonit/aeris) by kewonit.
+> **PlanePeeper** (the single-file build on this branch) is an unofficial build of Aeris. All credit for the app goes to [Aeris](https://github.com/kewonit/aeris) by kewonit. See [README.single.md](README.single.md).
 
 # Aeris
 

@@ -46,12 +46,8 @@ jobs:
       - run: npx --no-install playwright install --with-deps chromium webkit
       - name: Browser tests
         run: npm run test:e2e
-      - name: Build
-        run: npm run build:single
-      - name: Check what ships
-        run: npm run check:shipped
-      - name: Check size
-        run: npm run check:size
+      - name: Release check
+        run: npm run release:check
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist

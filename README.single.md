@@ -1,0 +1,45 @@
+# PlanePeeper
+
+PlanePeeper is an unofficial build of [Aeris](https://github.com/kewonit/aeris), the 3D flight tracker by
+kewonit, packed into one HTML file for phones. The Aeris author does not run or endorse it.
+
+## What differs from Aeris
+
+- One file, no server. It works from any static host or from disk, and needs a network for live data.
+- Live positions come from [FreeFlightMap](https://freeflightmap.com) (no key), with
+  [AvioADSB](https://avioadsb.org) as the backup (CC BY-NC 4.0).
+- A "Hide private aircraft" setting, off at first. The main feed never sends aircraft whose owners asked to
+  be hidden; the backup does, unless the setting is on.
+- No accounts, keys, tracking, live radio, aircraft photos or airline logos. No weather forecast; the
+  latest airport weather report is shown.
+- A content policy in the page lists every host it may reach.
+
+## Build
+
+Node 24.
+
+    npm ci --ignore-scripts
+    npm run build:single      # dist/index.html
+    npm run test:e2e          # browser tests on the built file
+    npm run release:check     # everything a release needs; writes dist/release.json
+
+`dist/release.json` holds the version, the file's SHA-256 and the packages in it. `AERIS_SOURCE_URL` sets the
+source link the page shows; `AERIS_SINGLE_BACKUP=off` builds without the backup feed.
+
+## Before you publish it
+
+The backup feed's terms allow personal projects, education and research. If your page is something else,
+build with `AERIS_SINGLE_BACKUP=off`. Never use the app for navigation or safety.
+
+## Licence
+
+AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (About, then Licences).
+
+## Versions
+
+The number is the Aeris version the build started from, then our own count.
+
+### 0.8.9-single.1
+
+First release: Aeris 0.8.9 as one file, laid out for phones, on keyless feeds, with plain messages when a
+feed, the map or the radar fails.

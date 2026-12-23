@@ -1,6 +1,7 @@
 {
   "name": "aeris",
   "version": "0.8.9",
+  "singleVersion": "0.8.9-single.1",
   "description": "Real-time 3D flight tracking - altitude-aware, visually stunning.",
   "author": "kewonit",
   "license": "AGPL-3.0",
@@ -18,7 +19,8 @@
     "test:data": "tsx --test \"tools/aviation-data/**/*.test.ts\" \"src/lib/aircraft-registry.test.ts\"",
     "check:shipped": "node tools/single/check-shipped.mjs",
     "test:e2e": "npm run build:single && playwright test",
-    "check:size": "node tools/single/check-size.mjs"
+    "check:size": "node tools/single/check-size.mjs",
+    "release:check": "node tools/single/release-check.mjs"
   },
   "dependencies": {
     "@deck.gl/core": "^9.2.11",
