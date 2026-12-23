@@ -1,0 +1,62 @@
+name: PlanePeeper weekly check
+
+# Are the services the app leans on still up and open to browsers, and has a
+# flaw turned up in the code it ships? Opens an issue when not. GitHub pauses
+# a schedule after 60 days without activity in the repository.
+on:
+  schedule:
+    - cron: "23 9 * * 3" # Wednesdays; the main feed asks to be left alone Mondays 08:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: single-weekly
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Services and shipped code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # to report a failure
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Install the vulnerability scanner
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/bin/osv-scanner" \
+            https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/bin/osv-scanner" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bin/osv-scanner"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Services answer browsers
+        run: node tools/single/check-services.mjs 2>&1 | tee "$RUNNER_TEMP/services.txt"
+        shell: bash
+      - name: No new flaws in shipped code
+        if: ${{ !cancelled() }}
+        run: npm run check:shipped 2>&1 | tee "$RUNNER_TEMP/shipped.txt"
+        shell: bash
+      - name: Report
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "Run: $RUN_URL"
+            echo '```'
+            cat "$RUNNER_TEMP"/services.txt "$RUNNER_TEMP"/shipped.txt 2>/dev/null || true
+            echo '```'
+          } > "$RUNNER_TEMP/report.md"
+          gh issue create --title "Weekly check failed" --body-file "$RUNNER_TEMP/report.md"

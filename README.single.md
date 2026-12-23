@@ -31,6 +31,12 @@ source link the page shows; `AERIS_SINGLE_BACKUP=off` builds without the backup 
 The backup feed's terms allow personal projects, education and research. If your page is something else,
 build with `AERIS_SINGLE_BACKUP=off`. Never use the app for navigation or safety.
 
+## Weekly check
+
+`single-weekly.yml` asks each service once a week whether it is up and still answers browsers, and checks the
+shipped packages for new flaws. A failure opens an issue (turn Issues on in the fork). By hand:
+`node tools/single/check-services.mjs`.
+
 ## Licence
 
 AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (About, then Licences).
