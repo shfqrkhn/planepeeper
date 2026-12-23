@@ -1,9 +1,12 @@
 // Feed client of the single-file build. It takes the place of
 // src/lib/flight-api-client.ts: a static page has no proxy, so it asks only
-// feeds that allow browser access.
+// feeds that allow browser access. No key is asked for or sent.
+//
+// FreeFlightMap (https://freeflightmap.com/api) gives positions. AvioADSB is
+// the backup, and the only one that finds a flight number.
 
 import type { FlightState } from "../lib/opensky-types";
-import type { ReadsbApiResponse } from "../lib/flight-api-types";
+import type { RawAircraft, ReadsbApiResponse } from "../lib/flight-api-types";
 import { MAX_RADIUS_NM, NM_PER_DEG_LAT } from "../lib/flight-api-types";
 import { parseAircraftList, type ParseOptions } from "../lib/flight-api-parsing";
 
@@ -16,8 +19,22 @@ export type ProviderName =
 
 export const PROVIDER_CHANGE_EVENT = "aeris:provider-change";
 export const FEED_STATUS_EVENT = "aeris:feed-status";
-const KEY_STORAGE = "aeris:flyitaly-key";
+/** Sent when hiding is turned on, so anything already open is closed. */
+export const HIDE_PRIVATE_EVENT = "aeris:hide-private";
+const PRIVACY_STORAGE = "aeris:single:hide-private";
+/** Left by an earlier test build, which took a key. */
+const OLD_KEY_STORAGE = "aeris:flyitaly-key";
 const TIMEOUT_MS = 12_000;
+
+/** `dbFlags` bits of aircraft whose owners asked not to be shown: PIA, LADD. */
+const PRIVATE_FLAGS = 4 | 8;
+const IDLE_AFTER_MS = 5 * 60_000;
+const IDLE_PACE_MS = 60_000;
+const BUSY_WAIT_MS = 60_000;
+const RETRY_MAIN_MS = 5 * 60_000;
+const FAILURES_BEFORE_BACKUP = 3;
+/** Polling leaves this much of the backup's day for searches. */
+const BACKUP_RESERVE = 10;
 
 export interface FlightApiFetchResult {
   flights: FlightState[];
@@ -27,48 +44,48 @@ export interface FlightApiFetchResult {
 
 export type CircuitState = "closed" | "open" | "half-open";
 
-export type FeedId = "avioadsb" | "flyitaly";
+export type FeedId = "freeflightmap" | "avioadsb";
+
+export type Credit = { source: string; terms: string };
 
 export type FeedStatus = {
+  /** The feed positions come from now. */
   feed: FeedId;
   /** Requests left today, when the feed says. */
   remaining: number | null;
-  /** Nothing is sent before this time (ms since the epoch). */
+  /** Nothing is polled before this time (ms since the epoch). */
   blockedUntil: number | null;
-  problem: "quota" | "key" | "down" | null;
+  problem: "quota" | "busy" | "down" | null;
+  /** The main feed's own sources, from its last answer. */
+  credits: Credit[];
+  backupEnabled: boolean;
 };
 
-type Feed = {
-  label: string;
-  pollMs: number;
-  /** Least time between two requests. */
-  gapMs: number;
-  /** Widest search the feed accepts, in nautical miles. */
-  maxNm: number;
-  area: (lat: string, lon: string, nm: number) => string;
-  base: string;
-};
-
-const FEEDS: Record<FeedId, Feed> = {
+const FEEDS = {
+  freeflightmap: {
+    label: "FreeFlightMap",
+    base: "https://api.freeflightmap.com/v1",
+    paceMs: 30_000,
+    gapMs: 2_000,
+  },
   avioadsb: {
     label: "AvioADSB",
-    pollMs: 30_000,
-    gapMs: 10_100,
-    maxNm: 100, // the keyless tier answers 422 beyond this
     base: "https://avioadsb.org/v1",
-    area: (lat, lon, nm) => `/point/${lat}/${lon}/${nm}`,
+    paceMs: 60_000,
+    gapMs: 10_100,
   },
-  flyitaly: {
-    label: "FlyItalyADSB",
-    pollMs: 10_000,
-    gapMs: 2_100,
-    maxNm: MAX_RADIUS_NM,
-    base: "https://api.flyitalyadsb.com/api/aircraft/v2",
-    area: (lat, lon, nm) => `/lat/${lat}/lon/${lon}/dist/${nm}`,
-  },
-};
+} as const;
 
-type FeedState = Omit<FeedStatus, "feed"> & { nextAt: number };
+/** The widest circle each feed accepts without a key, in nautical miles. */
+const MAIN_NM = 25;
+const BACKUP_NM = 100;
+
+type FeedState = {
+  remaining: number | null;
+  blockedUntil: number | null;
+  problem: FeedStatus["problem"];
+  nextAt: number;
+};
 
 const freshState = (): FeedState => ({
   remaining: null,
@@ -77,56 +94,85 @@ const freshState = (): FeedState => ({
   nextAt: 0,
 });
 
-let states: Record<FeedId, FeedState> = {
-  avioadsb: freshState(),
-  flyitaly: freshState(),
-};
+let states: Record<FeedId, FeedState>;
+let current: FeedId;
+let failures: number;
+let retryMainAt: number;
+let credits: Credit[];
+let lastInputAt: number;
 // Used when the browser blocks storage; lasts until the page closes.
-let memoryKey: string | null = null;
+let hidePrivate: boolean;
 
-export function getKey(): string | null {
+function storage<T>(use: (s: Storage) => T, otherwise: T): T {
   try {
-    return localStorage.getItem(KEY_STORAGE) || memoryKey;
+    return use(localStorage);
   } catch {
-    return memoryKey;
+    return otherwise;
   }
 }
 
-export function setKey(key: string | null): void {
-  memoryKey = key?.trim() || null;
-  try {
-    if (memoryKey) localStorage.setItem(KEY_STORAGE, memoryKey);
-    else localStorage.removeItem(KEY_STORAGE);
-  } catch {
-    // Storage is blocked: the key stays in memory.
+function start(): void {
+  states = { freeflightmap: freshState(), avioadsb: freshState() };
+  current = "freeflightmap";
+  failures = 0;
+  retryMainAt = 0;
+  credits = [];
+  lastInputAt = Date.now();
+  storage((s) => s.removeItem(OLD_KEY_STORAGE), undefined);
+  hidePrivate = storage((s) => s.getItem(PRIVACY_STORAGE) === "1", false);
+}
+start();
+
+export const resetFeedsForTests = start;
+
+export function noteInput(): void {
+  lastInputAt = Date.now();
+}
+if (typeof window !== "undefined") {
+  for (const type of ["pointerdown", "keydown", "wheel"]) {
+    window.addEventListener(type, noteInput, { passive: true, capture: true });
   }
-  states.flyitaly = freshState();
+}
+
+/** A build switch: the backup's terms may not allow every public page. */
+function backupEnabled(): boolean {
+  return process.env.AERIS_SINGLE_BACKUP !== "off";
+}
+
+export function getHidePrivate(): boolean {
+  return hidePrivate;
+}
+
+export function setHidePrivate(hide: boolean): void {
+  hidePrivate = hide;
+  storage((s) => s.setItem(PRIVACY_STORAGE, hide ? "1" : "0"), undefined);
   announce(FEED_STATUS_EVENT);
   announce(PROVIDER_CHANGE_EVENT);
-}
-
-function activeFeed(): FeedId {
-  return getKey() ? "flyitaly" : "avioadsb";
+  if (hide) announce(HIDE_PRIVATE_EVENT);
 }
 
 export function getFeedStatus(): FeedStatus {
-  const feed = activeFeed();
-  const { remaining, blockedUntil, problem } = states[feed];
-  return { feed, remaining, blockedUntil, problem };
+  const { remaining, blockedUntil, problem } = states[current];
+  return {
+    feed: current,
+    remaining,
+    blockedUntil,
+    problem,
+    credits,
+    backupEnabled: backupEnabled(),
+  };
 }
 
 export function pollIntervalMs(): number {
-  return FEEDS[activeFeed()].pollMs;
+  const pace = FEEDS[current].paceMs;
+  return Date.now() - lastInputAt > IDLE_AFTER_MS
+    ? Math.max(pace, IDLE_PACE_MS)
+    : pace;
 }
 
 export function rateLimitBackoffMs(): number {
-  const until = states[activeFeed()].blockedUntil ?? 0;
+  const until = states[current].blockedUntil ?? 0;
   return until > Date.now() ? until - Date.now() : 15_000;
-}
-
-export function resetFeedsForTests(): void {
-  states = { avioadsb: freshState(), flyitaly: freshState() };
-  memoryKey = null;
 }
 
 function announce(name: string): void {
@@ -165,44 +211,126 @@ function headerNumber(response: Response, name: string): number | null {
   return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
-/** Null while the feed has told us to wait. */
-async function request(
-  path: (feed: Feed) => string,
+type MainAircraft = {
+  hex?: unknown;
+  callsign?: unknown;
+  registration?: unknown;
+  type?: unknown;
+  category?: unknown;
+  squawk?: unknown;
+  military?: unknown;
+  lat?: unknown;
+  lon?: unknown;
+  altitude?: unknown;
+  onGround?: unknown;
+  track?: unknown;
+  groundSpeed?: unknown;
+  verticalRate?: unknown;
+  observed?: unknown;
+  reported?: unknown;
+};
+
+type MainBody = {
+  updated?: unknown;
+  /** A list for an area, one object for one aircraft. */
+  aircraft?: MainAircraft[] | MainAircraft;
+  credits?: unknown;
+};
+
+const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+const num = (v: unknown) =>
+  typeof v === "number" && Number.isFinite(v) ? v : undefined;
+const time = (v: unknown) => (typeof v === "string" ? Date.parse(v) : NaN);
+
+/** The main feed's answer in the shape the app's parser reads. */
+export function fromFreeFlightMap(body: MainBody): RawAircraft[] {
+  const list = Array.isArray(body.aircraft)
+    ? body.aircraft
+    : body.aircraft
+      ? [body.aircraft]
+      : [];
+  const updated = time(body.updated);
+  return list
+    // A pilot's own report is not a tracked position.
+    .filter((a) => a && typeof a === "object" && a.reported !== true)
+    .map((a) => {
+      const age = (updated - time(a.observed)) / 1000;
+      return {
+        hex: text(a.hex),
+        flight: text(a.callsign),
+        r: text(a.registration),
+        t: text(a.type),
+        category: text(a.category),
+        squawk: text(a.squawk),
+        dbFlags: a.military === true ? 1 : undefined,
+        lat: num(a.lat),
+        lon: num(a.lon),
+        alt_baro: a.onGround === true ? "ground" : num(a.altitude),
+        track: num(a.track),
+        gs: num(a.groundSpeed),
+        baro_rate: num(a.verticalRate),
+        seen_pos: Number.isFinite(age) ? Math.max(0, age) : undefined,
+      };
+    });
+}
+
+function readCredits(value: unknown): Credit[] {
+  return Array.isArray(value)
+    ? value.flatMap((c) => {
+        const source = text(c?.source);
+        return source ? [{ source, terms: text(c.terms) ?? "" }] : [];
+      })
+    : [];
+}
+
+type Answer = { flights: FlightState[]; source: FeedId };
+
+function settle(id: FeedId, problem: FeedStatus["problem"]): void {
+  states[id].problem = problem;
+  announce(FEED_STATUS_EVENT);
+}
+
+async function get(
+  id: FeedId,
+  path: string,
+  signal?: AbortSignal,
+): Promise<{ response: Response; data: unknown }> {
+  const response = await fetch(FEEDS[id].base + path, {
+    cache: "no-store",
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])
+      : AbortSignal.timeout(TIMEOUT_MS),
+  });
+  return { response, data: response.ok ? await response.json() : null };
+}
+
+const waiting = (id: FeedId) => (states[id].blockedUntil ?? 0) > Date.now();
+
+/** Null while the feed has told us to wait. Throws when it cannot answer. */
+async function ask(
+  id: FeedId,
+  path: string,
   signal?: AbortSignal,
   options?: ParseOptions,
-): Promise<{ flights: FlightState[]; source: FeedId } | null> {
-  const id = activeFeed();
-  const feed = FEEDS[id];
-  const key = id === "flyitaly" ? getKey() : null;
-  const refused = () => new Error(`${feed.label} refused the key`);
-
-  const waiting = () => (states[id].blockedUntil ?? 0) > Date.now();
-  const rejected = () => states[id].problem === "key";
-  if (rejected()) throw refused();
-  if (waiting()) return null;
+  /** A search may use the requests polling leaves alone. */
+  isSearch = false,
+): Promise<Answer | null> {
+  const state = states[id];
+  const held = () =>
+    waiting(id) && !(isSearch && state.problem === "quota" && state.remaining);
+  if (held()) return null;
   await takeSlot(id, signal);
   // The request ahead of this one may have been refused while it waited.
-  if (rejected()) throw refused();
-  if (waiting()) return null;
+  if (held()) return null;
 
-  const state = states[id];
+  const label = FEEDS[id].label;
   let response: Response;
-  let data: Partial<ReadsbApiResponse>;
+  let data: unknown;
   try {
-    response = await fetch(feed.base + path(feed), {
-      cache: "no-store",
-      headers: key ? { "X-Api-Key": key } : {},
-      signal: signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])
-        : AbortSignal.timeout(TIMEOUT_MS),
-    });
-    data = response.ok
-      ? ((await response.json()) as Partial<ReadsbApiResponse>)
-      : {};
+    ({ response, data } = await get(id, path, signal));
   } catch (error) {
     if (signal?.aborted) throw abortError();
-    state.problem = "down";
-    announce(FEED_STATUS_EVENT);
+    settle(id, "down");
     throw error;
   }
 
@@ -210,37 +338,100 @@ async function request(
   const reset = headerNumber(response, "x-ratelimit-reset");
   state.remaining = remaining ?? state.remaining;
 
-  if (response.status === 401 || response.status === 403) {
-    state.problem = key ? "key" : "down";
-    announce(FEED_STATUS_EVENT);
-    throw key ? refused() : new Error(`${feed.label}: ${response.status}`);
-  }
   if (response.status === 429) {
-    const seconds =
-      headerNumber(response, "retry-after") ?? reset ?? feed.pollMs / 1000;
-    state.blockedUntil = Date.now() + seconds * 1000;
-    state.problem = remaining === 0 ? "quota" : null;
-    announce(FEED_STATUS_EVENT);
+    const seconds = headerNumber(response, "retry-after") ?? reset;
+    state.blockedUntil = Date.now() + (seconds ? seconds * 1000 : BUSY_WAIT_MS);
+    settle(id, remaining === 0 ? "quota" : "busy");
     return null;
   }
-  if (!response.ok || !Array.isArray(data.ac) || !Number.isFinite(data.now)) {
-    state.problem = "down";
-    announce(FEED_STATUS_EVENT);
-    throw new Error(`${feed.label}: unusable answer (${response.status})`);
+  // The main feed says 404 for an aircraft it has not heard of.
+  if (id === "freeflightmap" && response.status === 404 && isSearch) {
+    settle(id, null);
+    return { source: id, flights: [] };
   }
 
-  const spent = remaining === 0 && reset !== null;
-  state.problem = spent ? "quota" : null;
+  let list: RawAircraft[];
+  let responseTime: number;
+  const body = (data ?? {}) as MainBody & Partial<ReadsbApiResponse>;
+  if (response.ok && id === "freeflightmap" && body.aircraft !== undefined) {
+    list = fromFreeFlightMap(body);
+    responseTime = time(body.updated);
+    if (body.credits !== undefined) {
+      const found = readCredits(body.credits);
+      if (found.length) credits = found;
+    }
+  } else if (response.ok && id === "avioadsb" && Array.isArray(body.ac)) {
+    list = body.ac;
+    responseTime = body.now as number;
+  } else {
+    settle(id, "down");
+    throw new Error(`${label}: unusable answer (${response.status})`);
+  }
+  if (!Number.isFinite(responseTime)) {
+    settle(id, "down");
+    throw new Error(`${label}: answer without a time`);
+  }
+  if (hidePrivate) {
+    list = list.filter((a) => !((a?.dbFlags ?? 0) & PRIVATE_FLAGS));
+  }
+
+  const spent =
+    remaining !== null && remaining <= BACKUP_RESERVE && reset !== null;
   state.blockedUntil = spent ? Date.now() + reset * 1000 : null;
-  announce(FEED_STATUS_EVENT);
+  settle(id, spent ? "quota" : null);
   return {
     source: id,
-    flights: parseAircraftList(data.ac, {
+    flights: parseAircraftList(list, {
       ...options,
-      positionProvider: feed.label,
-      responseTime: data.now,
+      positionProvider: label,
+      responseTime,
     }),
   };
+}
+
+function use(id: FeedId): void {
+  if (current === id) return;
+  current = id;
+  announce(FEED_STATUS_EVENT);
+}
+
+/** Positions round a point, from the main feed while it answers. */
+async function area(
+  lat: string,
+  lon: string,
+  nm: number,
+  signal?: AbortSignal,
+  options?: ParseOptions,
+): Promise<Answer | null> {
+  const fromBackup = () => {
+    use("avioadsb");
+    const radius = Math.max(1, Math.min(BACKUP_NM, nm));
+    return ask("avioadsb", `/point/${lat}/${lon}/${radius}`, signal, options);
+  };
+  const onBackup = backupEnabled() && failures >= FAILURES_BEFORE_BACKUP;
+  if (onBackup && Date.now() < retryMainAt) return fromBackup();
+
+  try {
+    const radius = Math.max(1, Math.min(MAIN_NM, nm));
+    const answer = await ask(
+      "freeflightmap",
+      `/positions?lat=${lat}&lon=${lon}&radiusNm=${radius}`,
+      signal,
+      options,
+    );
+    // Busy is not broken: it neither counts against the feed nor clears it.
+    if (answer) failures = 0;
+    if (answer || !onBackup) {
+      use("freeflightmap");
+      return answer;
+    }
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    failures += 1;
+    if (!backupEnabled() || failures < FAILURES_BEFORE_BACKUP) throw error;
+  }
+  retryMainAt = Date.now() + RETRY_MAIN_MS;
+  return fromBackup();
 }
 
 export async function fetchFlightsByPoint(
@@ -255,34 +446,29 @@ export async function fetchFlightsByPoint(
   }
   const cLat = Math.max(-90, Math.min(90, lat)).toFixed(4);
   const cLon = Math.max(-180, Math.min(180, lon)).toFixed(4);
-  const nm = Math.max(
-    1,
-    Math.min(FEEDS[activeFeed()].maxNm, Math.round(radiusDeg * NM_PER_DEG_LAT)),
-  );
-  const result = await request(
-    (feed) => feed.area(cLat, cLon, nm),
-    signal,
-    options,
-  );
+  const nm = Math.min(MAX_RADIUS_NM, Math.round(radiusDeg * NM_PER_DEG_LAT));
+  const result = await area(cLat, cLon, nm, signal, options);
   return result
     ? { ...result, rateLimited: false }
-    : { flights: [], rateLimited: true, source: activeFeed() };
+    : { flights: [], rateLimited: true, source: current };
 }
 
+const EMPTY: FlightApiFetchResult = { flights: [], rateLimited: false };
+const LOOKUP: ParseOptions = { includeGround: true, requireBaroAltitude: false };
+
 async function lookup(
+  id: FeedId,
   path: string,
   signal?: AbortSignal,
 ): Promise<FlightApiFetchResult> {
+  if (id === "avioadsb" && !backupEnabled()) return EMPTY;
   try {
-    const result = await request(() => path, signal, {
-      includeGround: true,
-      requireBaroAltitude: false,
-    });
+    const result = await ask(id, path, signal, LOOKUP, true);
     return result
       ? { ...result, rateLimited: false }
       : { flights: [], rateLimited: true };
   } catch {
-    return { flights: [], rateLimited: false };
+    return EMPTY;
   }
 }
 
@@ -291,8 +477,10 @@ export async function fetchFlightsByHex(
   signal?: AbortSignal,
 ): Promise<FlightApiFetchResult> {
   const hex = icao24.trim().toLowerCase();
-  if (!/^[0-9a-f]{6}$/.test(hex)) return { flights: [], rateLimited: false };
-  return lookup(`/hex/${hex}`, signal);
+  if (!/^[0-9a-f]{6}$/.test(hex)) return EMPTY;
+  return current === "freeflightmap"
+    ? lookup("freeflightmap", `/positions/${hex}`, signal)
+    : lookup("avioadsb", `/hex/${hex}`, signal);
 }
 
 export async function fetchFlightsByCallsign(
@@ -300,10 +488,34 @@ export async function fetchFlightsByCallsign(
   signal?: AbortSignal,
 ): Promise<FlightApiFetchResult> {
   const name = callsign.trim().toUpperCase();
-  if (!/^[A-Z0-9-]{1,8}$/.test(name)) {
-    return { flights: [], rateLimited: false };
+  if (!/^[A-Z0-9-]{1,8}$/.test(name)) return EMPTY;
+  return lookup("avioadsb", `/callsign/${name}`, signal);
+}
+
+/** A tail number: the main feed gives its address, then its position. */
+export async function fetchFlightsByRegistration(
+  registration: string,
+  signal?: AbortSignal,
+): Promise<FlightApiFetchResult> {
+  const tail = registration.trim().toUpperCase();
+  if (!/^[A-Z0-9-]{2,10}$/.test(tail)) return EMPTY;
+  await takeSlot("freeflightmap", signal);
+  try {
+    const { data } = await get(
+      "freeflightmap",
+      `/aircraft?registration=${encodeURIComponent(tail)}`,
+      signal,
+    );
+    const found = data as { aircraft?: { hex?: unknown }[] | { hex?: unknown } };
+    const first = Array.isArray(found?.aircraft)
+      ? found.aircraft[0]
+      : found?.aircraft;
+    const hex = text(first?.hex);
+    return hex ? fetchFlightsByHex(hex, signal) : EMPTY;
+  } catch {
+    if (signal?.aborted) throw abortError();
+    return EMPTY;
   }
-  return lookup(`/callsign/${name}`, signal);
 }
 
 export async function fetchFlightByHex(
@@ -324,8 +536,8 @@ export async function fetchFlightByCallsign(
   };
 }
 
-// The upstream barrel also exports these; the single build has one feed at a
-// time, chosen by whether a key is stored.
+// The upstream barrel also exports these; the single build chooses its feed
+// by itself.
 export function getProviderOverride(): ProviderName {
   return "auto";
 }

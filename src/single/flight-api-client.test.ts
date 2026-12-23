@@ -1,62 +1,90 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import {
+  fetchFlightsByCallsign,
   fetchFlightsByHex,
   fetchFlightsByPoint,
+  fetchFlightsByRegistration,
+  fromFreeFlightMap,
   getFeedStatus,
+  getHidePrivate,
+  noteInput,
   pollIntervalMs,
   rateLimitBackoffMs,
   resetFeedsForTests,
-  setKey,
+  setHidePrivate,
 } from "./flight-api-client";
+
+const MAIN = "https://api.freeflightmap.com/v1";
+const BACKUP = "https://avioadsb.org/v1";
 
 const realFetch = globalThis.fetch;
 const store = new Map<string, string>();
-let calls: { url: string; headers: Record<string, string> }[] = [];
 let storageBroken = false;
-let reply: () => Response | Promise<Response>;
+let calls: string[] = [];
+type Reply = () => Response | Promise<Response>;
+let main: (url: string) => Response | Promise<Response>;
+let backup: (url: string) => Response | Promise<Response>;
 
-const body = () => ({
-  ac: [
-    { hex: "4ca123", flight: "RYR1", lat: 51.5, lon: -0.1, alt_baro: 3000, gs: 200, track: 90, seen_pos: 1 },
-  ],
-  msg: "No error",
-  now: Date.now(),
-  total: 1,
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers });
+
+const craft = (hex: string, extra: Record<string, unknown> = {}) => ({
+  hex,
+  callsign: "RYR1",
+  registration: "EI-ABC",
+  type: "B738",
+  lat: 51.5,
+  lon: -0.1,
+  altitude: 3000,
+  onGround: false,
+  track: 90,
+  groundSpeed: 200,
+  verticalRate: 64,
+  military: false,
+  observed: new Date(Date.now() - 4000).toISOString(),
+  reported: false,
+  ...extra,
 });
-const ok = (headers: Record<string, string> = {}) => () =>
-  new Response(JSON.stringify(body()), {
-    headers: { "content-type": "application/json", ...headers },
-  });
-const status = (code: number, headers: Record<string, string> = {}) => () =>
-  new Response("{}", { status: code, headers });
+const mainBody = (aircraft = [craft("4ca123")]) => ({
+  updated: new Date(Date.now()).toISOString(),
+  aircraft,
+  credits: [{ source: "Net One", terms: "CC BY 4.0" }],
+});
+const backupBody = (dbFlags: number[] = [0]) => ({
+  ac: dbFlags.map((flags, i) => ({
+    hex: `4ca20${i}`, flight: "EZY2", lat: 51.5, lon: -0.1, alt_baro: 3000, gs: 200, track: 90, seen_pos: 1, dbFlags: flags,
+  })),
+  now: Date.now(),
+});
+const quota = (remaining: number) => ({ "x-ratelimit-remaining": String(remaining), "x-ratelimit-reset": "3600" });
+const fail: Reply = () => Promise.reject(new TypeError("Failed to fetch"));
 
 beforeEach(() => {
+  mock.timers.enable({ apis: ["Date"], now: 1_000_000_000 });
   store.clear();
   calls = [];
   storageBroken = false;
-  reply = ok({ "x-ratelimit-remaining": "99", "x-ratelimit-reset": "3600" });
+  main = () => json(mainBody());
+  backup = () => json(backupBody(), 200, quota(90));
+  const guard = () => {
+    if (storageBroken) throw new Error("SecurityError");
+  };
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
-      getItem: (k: string) => {
-        if (storageBroken) throw new Error("SecurityError");
-        return store.get(k) ?? null;
-      },
-      setItem: (k: string, v: string) => {
-        if (storageBroken) throw new Error("SecurityError");
-        store.set(k, v);
-      },
-      removeItem: (k: string) => {
-        if (storageBroken) throw new Error("SecurityError");
-        store.delete(k);
-      },
+      getItem: (k: string) => (guard(), store.get(k) ?? null),
+      setItem: (k: string, v: string) => (guard(), void store.set(k, v)),
+      removeItem: (k: string) => (guard(), void store.delete(k)),
     },
   });
-  globalThis.fetch = (async (url: string, init?: RequestInit) => {
-    calls.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, string> });
-    return reply();
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    const url = String(input);
+    assert.equal(init?.headers, undefined, "no header, so no key, is sent");
+    calls.push(url);
+    return url.startsWith(MAIN) ? main(url) : backup(url);
   }) as typeof fetch;
+  delete process.env.AERIS_SINGLE_BACKUP;
   resetFeedsForTests();
 });
 
@@ -65,109 +93,201 @@ afterEach(() => {
   mock.timers.reset();
 });
 
-const point = () => fetchFlightsByPoint(51.5, -0.12, 1);
+/** Moves the clock past any gap between requests, then asks about London. */
+const later = (seconds = 30) => mock.timers.tick(seconds * 1000);
+const point = () => {
+  later();
+  return fetchFlightsByPoint(51.5, -0.12, 2.5);
+};
+const toBackup = async () => {
+  main = fail;
+  await assert.rejects(point);
+  await assert.rejects(point);
+  return point();
+};
 
-describe("single-file feed client", () => {
-  it("asks AvioADSB without a key", async () => {
+describe("reading the main feed", () => {
+  it("turns its fields into the app's", () => {
+    const [a] = fromFreeFlightMap(mainBody([craft("4ca123", { military: true })]));
+    assert.deepEqual(
+      [a.hex, a.flight, a.r, a.t, a.alt_baro, a.gs, a.baro_rate, a.track, a.seen_pos, a.dbFlags],
+      ["4ca123", "RYR1", "EI-ABC", "B738", 3000, 200, 64, 90, 4, 1],
+    );
+  });
+
+  it("says ground, leaves unknowns out and skips pilot reports", () => {
+    const [a, ...rest] = fromFreeFlightMap(
+      mainBody([
+        craft("4ca123", { onGround: true, callsign: null, groundSpeed: null }),
+        craft("4ca124", { reported: true }),
+      ]),
+    );
+    assert.equal(a.alt_baro, "ground");
+    assert.equal(a.flight, undefined);
+    assert.equal(a.gs, undefined);
+    assert.equal(rest.length, 0);
+  });
+
+  it("asks 25 nm, however wide the city is", async () => {
     const result = await point();
-    assert.equal(calls[0].url, "https://avioadsb.org/v1/point/51.5000/-0.1200/60");
-    assert.equal(calls[0].headers["X-Api-Key"], undefined);
+    assert.deepEqual(calls, [`${MAIN}/positions?lat=51.5000&lon=-0.1200&radiusNm=25`]);
     assert.equal(result.flights.length, 1);
-    assert.equal(result.source, "avioadsb");
-    assert.equal(getFeedStatus().remaining, 99);
+    assert.equal(result.source, "freeflightmap");
+    assert.deepEqual(getFeedStatus().credits, [{ source: "Net One", terms: "CC BY 4.0" }]);
+  });
+});
+
+describe("pace", () => {
+  it("is 30 s, 60 s after five minutes without input, and 30 s again on input", () => {
+    assert.equal(pollIntervalMs(), 30_000);
+    later(301);
+    assert.equal(pollIntervalMs(), 60_000);
+    noteInput();
     assert.equal(pollIntervalMs(), 30_000);
   });
 
-  it("asks FlyItalyADSB with the visitor's key", async () => {
-    setKey("  abc123  ");
+  it("waits a minute after being told it is busy", async () => {
+    main = () => json({ error: { code: "rate_limited" } }, 429);
+    assert.equal((await point()).rateLimited, true);
+    assert.equal(getFeedStatus().problem, "busy");
+    assert.equal(rateLimitBackoffMs(), 60_000);
+    later(5);
+    assert.equal((await fetchFlightsByPoint(51.5, -0.12, 1)).rateLimited, true);
+    assert.equal(calls.length, 1);
+  });
+});
+
+describe("losing the main feed", () => {
+  it("moves to the backup on the third failure, at half the pace", async () => {
+    const result = await toBackup();
+    assert.equal(result.source, "avioadsb");
+    assert.equal(getFeedStatus().feed, "avioadsb");
+    assert.equal(getFeedStatus().remaining, 90);
+    assert.equal(pollIntervalMs(), 60_000);
+    assert.equal(calls.at(-1), `${BACKUP}/point/51.5000/-0.1200/100`);
+  });
+
+  it("tries the main feed again after five minutes and returns to it", async () => {
+    await toBackup();
+    calls = [];
     await point();
-    assert.equal(
-      calls[0].url,
-      "https://api.flyitalyadsb.com/api/aircraft/v2/lat/51.5000/lon/-0.1200/dist/60",
-    );
-    assert.equal(calls[0].headers["X-Api-Key"], "abc123");
-    assert.equal(pollIntervalMs(), 10_000);
+    assert.ok(calls.every((url) => url.startsWith(BACKUP)));
+    main = () => json(mainBody());
+    later(300);
+    noteInput();
+    assert.equal((await point()).source, "freeflightmap");
+    assert.equal(pollIntervalMs(), 30_000);
   });
 
-  it("sends nothing more while told to wait", async () => {
-    reply = status(429, { "retry-after": "30" });
-    assert.equal((await point()).rateLimited, true);
-    assert.equal((await point()).rateLimited, true);
-    assert.equal(calls.length, 1);
-    assert.ok(rateLimitBackoffMs() > 25_000 && rateLimitBackoffMs() <= 30_000);
-  });
-
-  it("waits for the reset when the day's requests are used up", async () => {
-    reply = ok({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "7200" });
-    assert.equal((await point()).flights.length, 1);
-    assert.equal(getFeedStatus().problem, "quota");
-    assert.equal((await point()).rateLimited, true);
-    assert.equal(calls.length, 1);
-    assert.ok(rateLimitBackoffMs() > 7_100_000);
-  });
-
-  it("reports a refused key and recovers once it is removed", async () => {
-    setKey("bad");
-    reply = status(401);
-    await assert.rejects(point, /refused the key/);
-    await assert.rejects(point, /refused the key/);
-    assert.equal(calls.length, 1);
-    assert.equal(getFeedStatus().problem, "key");
-
-    setKey(null);
-    reply = ok();
+  it("stays on the backup when the retry fails", async () => {
+    await toBackup();
+    later(300);
+    calls = [];
     assert.equal((await point()).source, "avioadsb");
-    assert.equal(getFeedStatus().problem, null);
+    assert.equal(calls.length, 2);
   });
 
-  it("holds a second request until the feed's gap has passed", async () => {
-    mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
-    await point();
-    const second = fetchFlightsByHex("4ca123");
-    await new Promise((r) => setImmediate(r));
-    assert.equal(calls.length, 1);
-    mock.timers.tick(10_500);
-    await second;
-    assert.equal(calls[1].url, "https://avioadsb.org/v1/hex/4ca123");
-  });
-
-  it("drops a held request that is aborted", async () => {
-    await point();
-    const controller = new AbortController();
-    const second = fetchFlightsByPoint(51.5, -0.12, 1, controller.signal);
-    controller.abort();
-    await assert.rejects(second, { name: "AbortError" });
-    assert.equal(calls.length, 1);
-  });
-
-  it("runs keyless when storage is blocked", async () => {
-    storageBroken = true;
-    assert.equal((await point()).source, "avioadsb");
-  });
-
-  it("says the feed is down when it cannot be reached", async () => {
-    reply = () => Promise.reject(new TypeError("Failed to fetch"));
+  it("counts failures in a row only", async () => {
+    main = fail;
     await assert.rejects(point);
+    await assert.rejects(point);
+    main = () => json(mainBody());
+    await point();
+    main = fail;
+    await assert.rejects(point);
+    assert.ok(calls.every((url) => url.startsWith(MAIN)));
+  });
+
+  it("says both are down", async () => {
+    backup = fail;
+    await assert.rejects(toBackup);
+    assert.equal(getFeedStatus().problem, "down");
+  });
+
+  it("stops polling the backup with 10 requests left", async () => {
+    backup = () => json(backupBody(), 200, quota(10));
+    await toBackup();
+    calls = [];
+    assert.equal((await point()).rateLimited, true);
+    assert.equal(calls.length, 0);
+    assert.equal(getFeedStatus().problem, "quota");
+    // The rest are kept for searches.
+    later();
+    assert.equal((await fetchFlightsByCallsign("EZY2")).flights.length, 1);
+  });
+
+  it("uses no backup when the build has it off", async () => {
+    process.env.AERIS_SINGLE_BACKUP = "off";
+    main = fail;
+    for (let i = 0; i < 4; i++) await assert.rejects(point);
+    assert.equal((await fetchFlightsByCallsign("EZY2")).flights.length, 0);
+    assert.ok(calls.every((url) => url.startsWith(MAIN)));
     assert.equal(getFeedStatus().problem, "down");
   });
 });
 
-describe("search radius", () => {
-  it("stays within the keyless feed's 100 nm limit", async () => {
-    const realFetch = globalThis.fetch;
-    let asked = "";
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
-      asked = String(input);
-      return new Response(JSON.stringify({ ac: [], now: Date.now() }), {
-        headers: { "content-type": "application/json" },
-      });
-    }) as typeof fetch;
-    try {
-      resetFeedsForTests();
-      await fetchFlightsByPoint(37.6, -122.4, 2.5);
-      assert.ok(asked.endsWith("/100"), asked);
-    } finally {
-      globalThis.fetch = realFetch;
-    }
+describe("looking one aircraft up", () => {
+  it("asks the main feed by address, and takes 'unknown' for an answer", async () => {
+    main = () => json({ ...mainBody(), aircraft: craft("4ca123") });
+    assert.equal((await fetchFlightsByHex("4CA123")).flights[0].icao24, "4ca123");
+    main = () => json({ error: { code: "not_found" } }, 404);
+    later();
+    assert.equal((await fetchFlightsByHex("4ca999")).flights.length, 0);
+    assert.deepEqual(calls, [`${MAIN}/positions/4ca123`, `${MAIN}/positions/4ca999`]);
+    assert.equal(getFeedStatus().problem, null);
+  });
+
+  it("turns a tail number into an address there, then looks it up", async () => {
+    main = (url) =>
+      url.includes("registration=")
+        ? json({ aircraft: [{ hex: "4ca123" }] })
+        : json({ ...mainBody(), aircraft: craft("4ca123") });
+    const result = fetchFlightsByRegistration("ei-abc");
+    // The second request waits out the two second gap.
+    mock.timers.reset();
+    assert.equal((await result).flights.length, 1);
+    assert.deepEqual(calls, [`${MAIN}/aircraft?registration=EI-ABC`, `${MAIN}/positions/4ca123`]);
+  });
+
+  it("finds a flight number only at the backup", async () => {
+    assert.equal((await fetchFlightsByCallsign("EZY2")).flights.length, 1);
+    assert.deepEqual(calls, [`${BACKUP}/callsign/EZY2`]);
+  });
+});
+
+describe("privacy toggle", () => {
+  // 0 ordinary, 1 military, 4 PIA, 8 LADD
+  const shown = async () => (await toBackup()).flights.length;
+
+  it("is off by default, so everything public is shown", async () => {
+    backup = () => json(backupBody([0, 1, 4, 8]), 200, quota(90));
+    assert.equal(getHidePrivate(), false);
+    assert.equal(await shown(), 4);
+  });
+
+  it("hides aircraft whose owners asked for it, and is remembered", async () => {
+    backup = () => json(backupBody([0, 1, 4, 8]), 200, quota(90));
+    setHidePrivate(true);
+    assert.equal(await shown(), 2);
+    resetFeedsForTests();
+    assert.equal(getHidePrivate(), true);
+    later();
+    assert.equal((await fetchFlightsByCallsign("EZY2")).flights.length, 2);
+  });
+
+  it("works for the session when storage is blocked", () => {
+    storageBroken = true;
+    setHidePrivate(true);
+    assert.equal(getHidePrivate(), true);
+  });
+});
+
+describe("old key", () => {
+  it("is deleted, and nothing is asked of its feed", async () => {
+    store.set("aeris:flyitaly-key", "abc123");
+    resetFeedsForTests();
+    await point();
+    assert.equal(store.has("aeris:flyitaly-key"), false);
+    assert.ok(!calls.some((url) => url.includes("flyitaly")));
   });
 });

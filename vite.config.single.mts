@@ -75,6 +75,10 @@ export default defineConfig({
   plugins: [swapModules(), react(), viteSingleFile(), textFirst()],
   define: {
     "process.env.NEXT_PUBLIC_SINGLE": JSON.stringify("1"),
+    // "off" builds the page without the backup feed.
+    "process.env.AERIS_SINGLE_BACKUP": JSON.stringify(
+      process.env.AERIS_SINGLE_BACKUP ?? "on",
+    ),
     __SOURCE_URL__: JSON.stringify(
       process.env.AERIS_SOURCE_URL ?? "https://github.com/kewonit/aeris",
     ),

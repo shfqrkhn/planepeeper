@@ -47,6 +47,8 @@ export function useFlights(
   const abortRef = useRef<AbortController | null>(null);
 
   const lastFetchRef = useRef(0);
+  const flightsRef = useRef<FlightState[]>([]);
+  const cityIdRef = useRef(city?.id);
   const emptyStreakRef = useRef(0);
   const fpvCenterRef = useRef<{ lng: number; lat: number } | null>(null);
   const fpvSeedCenterRef = useRef<{ lng: number; lat: number } | null>(
@@ -159,8 +161,13 @@ export function useFlights(
           lon = target.coordinates[0];
           radiusDeg = FPV_POINT_RADIUS;
         } else {
-          lat = target.coordinates[1];
-          lon = target.coordinates[0];
+          // A searched aircraft stays in the middle of what is asked, or it
+          // would soon fly out of the feed's small circle.
+          const searched = target.id.startsWith("trk-")
+            ? flightsRef.current.find((f) => `trk-${f.icao24}` === target.id)
+            : undefined;
+          lat = searched?.latitude ?? target.coordinates[1];
+          lon = searched?.longitude ?? target.coordinates[0];
           radiusDeg = target.radius;
         }
 
@@ -210,6 +217,7 @@ export function useFlights(
           emptyStreakRef.current = 0;
         }
 
+        flightsRef.current = result.flights;
         setFlights(result.flights);
         lastFetchRef.current = Date.now();
 
@@ -309,6 +317,16 @@ export function useFlights(
     }
 
     const deferred = setTimeout(() => {
+      // Another place: what is on screen belongs to the last one. A searched
+      // aircraft keeps its neighbours until the next answer.
+      if (cityIdRef.current !== city.id) {
+        cityIdRef.current = city.id;
+        emptyStreakRef.current = MAX_EMPTY_STREAK;
+        if (!city.id.startsWith("trk-")) {
+          flightsRef.current = [];
+          setFlights([]);
+        }
+      }
       setRateLimited(false);
       clearCountdown();
       fetchData(city);
@@ -331,7 +349,10 @@ export function useFlights(
       clearSchedule();
       clearCountdown();
       setRateLimited(false);
-      emptyStreakRef.current = 0;
+      // What is shown may hold aircraft that are now to be hidden.
+      flightsRef.current = [];
+      setFlights([]);
+      emptyStreakRef.current = MAX_EMPTY_STREAK;
       void fetchData(activeCity);
     };
 

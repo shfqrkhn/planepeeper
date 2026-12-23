@@ -19,7 +19,6 @@ export type DeckGLOverlay = MapboxOverlay & {
 
 export const DEFAULT_ANIM_DURATION_MS = 4_500;
 export const MIN_ANIM_DURATION_MS = 1_000;
-export const MAX_ANIM_DURATION_MS = 30_000;
 export const TELEPORT_THRESHOLD = 0.3;
 export const TRACK_DAMPING = 0.18;
 export const AIRCRAFT_PICK_RADIUS_PX = 14;

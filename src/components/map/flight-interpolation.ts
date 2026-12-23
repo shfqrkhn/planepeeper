@@ -1,6 +1,9 @@
 import type { FlightState } from "@/lib/opensky";
 import type { Snapshot } from "./flight-layer-constants";
-import { TELEPORT_THRESHOLD } from "./flight-layer-constants";
+import {
+  MIN_ANIM_DURATION_MS,
+  TELEPORT_THRESHOLD,
+} from "./flight-layer-constants";
 import { lerpAngle, horizontalDistanceFromLngLat } from "./flight-math";
 
 const MIN_DISPLAY_TRACK_DISTANCE_METERS = 15;
@@ -137,8 +140,16 @@ export function displayHeading(
 
 // ── Report timing ──────────────────────────────────────────────────────
 
-/** A report is carried forward at most this far. */
-export const MAX_REPORT_LEAD_MS = 10_000;
+/** A report is carried forward at most this far: one idle poll. */
+export const MAX_REPORT_LEAD_MS = 60_000;
+/** A climb or descent is not held for that long. */
+const MAX_CLIMB_LEAD_S = 10;
+const MAX_MOVE_MS = 90_000;
+
+/** A move lasts until the next poll is due, so aircraft never stand waiting. */
+export function moveDurationMs(pollMs: number): number {
+  return Math.min(MAX_MOVE_MS, Math.max(MIN_ANIM_DURATION_MS, pollMs));
+}
 /** Recent polls kept per provider to find its quickest answer. */
 const RECEIPT_HISTORY = 12;
 const METERS_PER_DEGREE = 111_320;
@@ -239,7 +250,7 @@ export function carryForward(
     lat: flight.latitude + (distance * Math.cos(radians)) / METERS_PER_DEGREE,
     alt:
       alt !== null && climb != null && Number.isFinite(climb)
-        ? Math.max(0, alt + climb * seconds)
+        ? Math.max(0, alt + climb * Math.min(seconds, MAX_CLIMB_LEAD_S))
         : alt,
   };
 }

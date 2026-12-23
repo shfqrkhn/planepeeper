@@ -305,7 +305,11 @@ export function CameraControls() {
 
         <ActionButton
           label="Fly to my location"
-          hint={locating ? "Finding you…" : undefined}
+          hint={
+            locating
+              ? "Finding you…"
+              : "The map's providers can tell which area is on screen"
+          }
           onClick={flyToMe}
         >
           <Locate className={`h-3.5 w-3.5 ${locating ? "animate-pulse" : ""}`} />

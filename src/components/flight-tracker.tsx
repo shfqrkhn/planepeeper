@@ -281,6 +281,20 @@ function FlightTrackerInner({
   // until the next poll. The seed covers that gap and is dropped as soon as
   // the feed has the aircraft.
   const [selectionSeed, setSelectionSeed] = useState<FlightState | null>(null);
+
+  // "Hide private aircraft" was turned on: close whatever is open.
+  useEffect(() => {
+    const close = () => {
+      lookupAbortRef.current?.abort();
+      setSelectedIcao24(null);
+      setSelectionSeed(null);
+      setFpvIcao24(null);
+      setFollowIcao24(null);
+      setLeftPanel(null);
+    };
+    window.addEventListener("aeris:hide-private", close);
+    return () => window.removeEventListener("aeris:hide-private", close);
+  }, []);
   if (selectionSeed && displayFlightMap.has(selectionSeed.icao24)) {
     setSelectionSeed(null);
   }

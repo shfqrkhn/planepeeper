@@ -10,6 +10,7 @@ import {
   HEADING_TURN_MS,
   getSafeInterpolationProgress,
   MAX_REPORT_LEAD_MS,
+  moveDurationMs,
   noteReceipt,
   reportLeadMs,
   resolveDisplayTrack,
@@ -230,7 +231,23 @@ test("reports carried forward to their arrival are a poll's flight apart", () =>
 
 test("a report's lead can go uncapped, for a stale report to sit when it was true", () => {
   const delays: ReceiptDelays = new Map();
-  const stale = reportFrom("x", 1_000, 45);
+  const stale = reportFrom("x", 1_000, 75);
   assert.equal(reportLeadMs(stale, 1_000, delays), MAX_REPORT_LEAD_MS);
-  assert.equal(reportLeadMs(stale, 1_000, delays, Infinity), 45_000);
+  assert.equal(reportLeadMs(stale, 1_000, delays, Infinity), 75_000);
+});
+
+test("aircraft are carried forward a whole idle poll, climbing for 10 s of it", () => {
+  assert.equal(MAX_REPORT_LEAD_MS, 60_000);
+  const moved = carryForward(reportFrom("x", 0, 0), 60_000)!;
+  const eastMeters = (moved.lng + 74) * 111_320 * Math.cos((40.5 * Math.PI) / 180);
+  assert.ok(Math.abs(eastMeters - 6_000) < 0.5, `${eastMeters}`);
+  // 5 m/s down, for 10 s only.
+  assert.equal(moved.alt, 950);
+});
+
+test("a move lasts until the next poll is due", () => {
+  assert.equal(moveDurationMs(30_000), 30_000);
+  assert.equal(moveDurationMs(60_000), 60_000);
+  assert.equal(moveDurationMs(600_000), 90_000);
+  assert.equal(moveDurationMs(0), 1_000);
 });
