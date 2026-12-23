@@ -163,6 +163,15 @@ export function getFeedStatus(): FeedStatus {
   };
 }
 
+/** Why a flight number cannot be searched for now, or null. */
+export function searchHold(): { spent: boolean; until: number } | null {
+  if (!backupEnabled() || !waiting("avioadsb")) return null;
+  const { remaining, problem, blockedUntil } = states.avioadsb;
+  // Searches may use what polling leaves alone.
+  if (problem === "quota" && remaining) return null;
+  return { spent: remaining === 0, until: blockedUntil! };
+}
+
 export function pollIntervalMs(): number {
   const pace = FEEDS[current].paceMs;
   return Date.now() - lastInputAt > IDLE_AFTER_MS

@@ -212,7 +212,7 @@ function FlightTrackerInner({
     saveMapStyle(style);
   }, []);
 
-  const { flights, loading, rateLimited, retryIn, source } = useFlights(
+  const { flights, loading, rateLimited, retryIn, source, empty } = useFlights(
     activeCity,
     fpvIcao24,
     fpvSeedCenter,
@@ -852,6 +852,7 @@ function FlightTrackerInner({
                 loading={loading}
                 rateLimited={rateLimited}
                 retryIn={retryIn}
+                empty={empty}
                 onNorthUp={handleNorthUp}
                 onResetView={handleResetView}
                 onRandomAirport={handleRandomAirport}

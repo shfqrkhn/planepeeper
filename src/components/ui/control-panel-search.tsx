@@ -26,6 +26,7 @@ import { lookupAirline, flightQueryMatches } from "@/lib/airlines";
 import { CountryFlag } from "@/components/ui/country-flag";
 import { positionSourceLabel } from "@/lib/aircraft-sidebar";
 import { AirlineLogo } from "@/components/ui/airline-logo";
+import { SearchNotice } from "@/components/ui/feed-notice";
 import { searchFlightsGlobal } from "@/lib/search-flight-client";
 import {
   searchLocalLocations,
@@ -528,6 +529,8 @@ export function SearchContent({
           {lookupError}
         </p>
       )}
+
+      {mode !== "locations" && <SearchNotice />}
 
       {/* ── Result list ───────────────────────────────────────────── */}
       <Command.List className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-none px-3 pb-4">

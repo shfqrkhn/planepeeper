@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Dices, Plane, ShieldAlert } from "lucide-react";
+import { Dices, Plane } from "lucide-react";
 import {
   AtcTrigger,
   AtcFeedDropdown,
@@ -12,6 +12,7 @@ import {
   ProviderTrigger,
   ProviderDropdown,
 } from "@/components/ui/provider-panel";
+import { FeedNotice, FlightCount } from "@/components/ui/feed-notice";
 import type { UseAtcStreamReturn } from "@/hooks/use-atc-stream";
 
 import {
@@ -27,6 +28,8 @@ type StatusBarProps = {
   loading: boolean;
   rateLimited?: boolean;
   retryIn?: number;
+  /** The feed answered with no aircraft. */
+  empty?: boolean;
   onNorthUp?: () => void;
   onResetView?: () => void;
   onRandomAirport?: () => void;
@@ -45,6 +48,7 @@ export function StatusBar({
   loading,
   rateLimited = false,
   retryIn = 0,
+  empty = false,
   onNorthUp,
   onResetView,
   onRandomAirport,
@@ -111,24 +115,12 @@ export function StatusBar({
   const isAtcPlaying = atc.status === "playing";
   return (
     <div className="relative flex flex-col items-start gap-2">
-      <AnimatePresence>
-        {rateLimited && (
-          <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 400, damping: 28 }}
-            className="flex items-center gap-2.5 rounded-full border border-border bg-background px-3.5 py-2 text-label text-warning"
-            role="alert"
-          >
-            <ShieldAlert className="size-3.5" aria-hidden="true" />
-            Rate limited
-            {retryIn > 0 && (
-              <span className="font-mono text-subtle">retry in {retryIn}s</span>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <FeedNotice
+        rateLimited={rateLimited}
+        retryIn={retryIn}
+        empty={empty}
+        onRandomAirport={onRandomAirport}
+      />
 
       <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:items-center">
         <motion.div
@@ -162,7 +154,7 @@ export function StatusBar({
             <span data-testid="flight-count"
               className="text-caption text-muted-foreground"
             >
-              {flightCount}
+              <FlightCount value={flightCount} />
             </span>
           </div>
 

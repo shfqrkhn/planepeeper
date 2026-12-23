@@ -41,6 +41,8 @@ export function useFlights(
   const [rateLimited, setRateLimited] = useState(false);
   const [retryIn, setRetryIn] = useState(0);
   const [source, setSource] = useState<string | null>(null);
+  /** The feed answered, and there is nothing here. */
+  const [empty, setEmpty] = useState(false);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -199,6 +201,10 @@ export function useFlights(
           return;
         }
 
+        setEmpty(
+          result.flights.length === 0 && flightsRef.current.length === 0,
+        );
+
         // ── Guard against transient empty API responses ─────────────
         // If we previously had flights but this response is empty, it's
         // likely a transient API failure. Keep last-known state to avoid
@@ -219,6 +225,7 @@ export function useFlights(
 
         flightsRef.current = result.flights;
         setFlights(result.flights);
+        setEmpty(result.flights.length === 0);
         lastFetchRef.current = Date.now();
 
         // Update FPV center to follow tracked aircraft
@@ -322,6 +329,7 @@ export function useFlights(
       if (cityIdRef.current !== city.id) {
         cityIdRef.current = city.id;
         emptyStreakRef.current = MAX_EMPTY_STREAK;
+        setEmpty(false);
         if (!city.id.startsWith("trk-")) {
           flightsRef.current = [];
           setFlights([]);
@@ -352,6 +360,7 @@ export function useFlights(
       // What is shown may hold aircraft that are now to be hidden.
       flightsRef.current = [];
       setFlights([]);
+      setEmpty(false);
       emptyStreakRef.current = MAX_EMPTY_STREAK;
       void fetchData(activeCity);
     };
@@ -409,5 +418,6 @@ export function useFlights(
     rateLimited: city ? rateLimited : false,
     retryIn: city ? retryIn : 0,
     source: city ? source : null,
+    empty: city ? empty : false,
   };
 }

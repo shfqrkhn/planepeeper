@@ -102,7 +102,7 @@ test("a new airport never shows the old one's aircraft, even if the feed fails",
   failing = true;
   await flyTo(page, -0.4614, 51.47);
   await pass(page, 5);
-  await expect(count(page)).toHaveText("0");
+  await expect(count(page)).toHaveText("–");
 });
 
 test("a searched aircraft stays the centre of what is asked", async ({ page }) => {

@@ -16,6 +16,7 @@ const SWAPS: Record<string, string> = {
   "src/components/ui/provider-panel": "src/single/stubs/provider-panel.tsx",
   "src/components/ui/about": "src/single/stubs/about.tsx",
   "src/components/ui/feed-credit": "src/single/stubs/feed-credit.tsx",
+  "src/components/ui/feed-notice": "src/single/stubs/feed-notice.tsx",
   "src/components/ui/atc-panel": "src/single/stubs/atc-panel.tsx",
   "src/components/ui/airport-info-card/atc-frequencies":
     "src/single/stubs/atc-frequencies.tsx",

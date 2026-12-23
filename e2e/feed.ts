@@ -41,7 +41,8 @@ export type Feeds = {
   asked: { feed: "main" | "backup"; url: URL; at: number }[];
 };
 
-const CORS = { "access-control-allow-origin": "*" };
+// The real feeds let a page read their limit headers too.
+const CORS = { "access-control-allow-origin": "*", "access-control-expose-headers": "*" };
 const json = (route: Route, answer: Answer) =>
   route.fulfill({
     status: answer.status,
