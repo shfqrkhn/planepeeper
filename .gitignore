@@ -76,3 +76,4 @@ scripts/heap-analysis/
 # browser test output
 /test-results/
 /playwright-report/
+/tools/models/node_modules

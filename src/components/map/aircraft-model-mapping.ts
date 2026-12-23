@@ -1,8 +1,7 @@
 // ── Aircraft Model Mapping ─────────────────────────────────────────────
 //
 // Maps ADS-B category + ICAO typeCode → 3D model silhouette.
-// Models are Draco-compressed GLB files served from Cloudinary CDN.
-// Local backups remain in public/models/aircraft/.
+// The GLB files are in public/models/aircraft/, made by tools/models.
 //
 // Category-based fallback assigns generic silhouettes (narrowbody, etc.).
 // TypeCode-based matching routes iconic types (A380, B737) to dedicated models.
@@ -47,46 +46,13 @@ export const ALL_MODEL_KEYS: readonly AircraftModelKey[] = [
 
 // ── URL Resolution ─────────────────────────────────────────────────────
 
-const CLOUDINARY_CLOUD = "dfyrk32ua";
-const CLOUDINARY_FOLDER = "aeris/models/aircraft";
+type AircraftModelFileKey = Exclude<AircraftModelKey, "a380" | "generic">;
 
-// Per-model Cloudinary versions from upload response - ensures optimal
-// CDN cache (long-lived Cache-Control) and instant busting on re-upload.
-const MODEL_CDN_VERSIONS: Readonly<Record<string, number>> = {
-  b737: 1774203409,
-  bizjet: 1774203410,
-  fighter: 1774203411,
-  glider: 1774203411,
-  helicopter: 1774203412,
-  "light-prop": 1774203413,
-  narrowbody: 1774203413,
-  "regional-jet": 1774203414,
-  turboprop: 1774203415,
-  "widebody-2eng": 1774203416,
-  "widebody-4eng": 1774203418,
-};
-
-type AircraftModelFileKey =
-  | "b737"
-  | "bizjet"
-  | "fighter"
-  | "glider"
-  | "helicopter"
-  | "light-prop"
-  | "narrowbody"
-  | "regional-jet"
-  | "turboprop"
-  | "widebody-2eng"
-  | "widebody-4eng";
-
-// A380 reuses the widebody-4eng mesh (it IS the A380 from FlightAirMap).
-// generic.glb and narrowbody.glb are identical files; drone.glb and light-prop.glb likewise.
 const MODEL_FILE_OVERRIDES: Partial<
   Record<AircraftModelKey, AircraftModelFileKey>
 > = {
   a380: "widebody-4eng",
   generic: "narrowbody",
-  drone: "light-prop",
 };
 
 export function resolveModelFileKey(
@@ -100,9 +66,7 @@ export function modelUrl(key: AircraftModelKey): string {
   // The single-file build carries its models inline.
   const inline = (globalThis as { __AERIS_MODELS__?: Record<string, string> })
     .__AERIS_MODELS__?.[file];
-  if (inline) return inline;
-  const version = MODEL_CDN_VERSIONS[file] ?? 1;
-  return `https://res.cloudinary.com/${CLOUDINARY_CLOUD}/raw/upload/v${version}/${CLOUDINARY_FOLDER}/${file}.glb`;
+  return inline ?? `/models/aircraft/${file}.glb`;
 }
 
 // ── Real wingspans ─────────────────────────────────────────────────────
@@ -124,39 +88,15 @@ export const MODEL_KEY_WINGSPAN: Readonly<Record<AircraftModelKey, number>> = {
   generic: 30,
 };
 
-// ── Per-Model Yaw Offset ───────────────────────────────────────────────
-//
-// Each GLB was authored/exported with a different nose direction in model space.
-// These offsets rotate each model so that at yaw=0 the nose faces North:
-// 90 means the nose lies along +X, 180 along +Z, and 0 along -Z.
-//
-// Determined by analysing each model's node rotations and nose-indicator
-// node translations (CockpitWindows, pilot_tubes, windscreen, etc.).
-
-const MODEL_YAW_OFFSET: Readonly<Record<AircraftModelKey, number>> = {
-  b737: 0, // no node rotation, nose at -Z → already faces North
-  narrowbody: 90, // 180° Y rotation, nose raw +X → model +X → East at yaw=0
-  generic: 90, // identical mesh to narrowbody
-  "widebody-2eng": 180, // 90° Y rotation, nose raw +Z → model -X → South
-  "widebody-4eng": 180, // same rotation family
-  a380: 180, // uses widebody-4eng mesh
-  "regional-jet": 180, // 90° Y rotation, nose indicators at +Z
-  bizjet: 180, // 90° Y rotation, Glass.inside near +Z
-  helicopter: 180, // 90° Y rotation, body extends +Z
-  glider: 180, // 90° Y rotation, windowR near +Z
-  fighter: 180, // 90° Y rotation
-  turboprop: 180, // 120° diagonal rotation, cylinder at +Z
-  "light-prop": 180, // 120° diagonal rotation
-  drone: 180, // identical mesh to light-prop
-};
+// ── Model Heading ──────────────────────────────────────────────────────
 
 /**
  * The turn about the model's up axis, in degrees, that points its nose
- * along +X, so every model shares one frame and pitch and bank turn each
- * about the same axes.
+ * along +X, so pitch and bank turn about the same axes for every model.
+ * All models are made with the nose along -Z (tools/models).
  */
-export function modelNoseTurn(key: AircraftModelKey): number {
-  return MODEL_YAW_OFFSET[key] - 90;
+export function modelNoseTurn(_key: AircraftModelKey): number {
+  return -90;
 }
 
 // ── Category → Model Key (DO-260B emitter categories) ──────────────────

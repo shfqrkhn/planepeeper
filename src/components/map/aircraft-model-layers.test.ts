@@ -175,7 +175,7 @@ test("a loaded model's chosen scene is normalised", () => {
   };
 
   assert.equal(getScene({ scenes: [scene] }), scene);
-  assert.equal(matrix[0], 0.25);
+  assert.equal(matrix[5], 0.25); // the height axis, which no turn moves
 });
 
 test("normalizing a scene centres it and scales its footprint to one unit", () => {
@@ -230,19 +230,19 @@ test("the tail share runs along the normalised fuselage", () => {
 // Where each model's nose points in its own file, from the mapping notes.
 const NOSE_IN_FILE: Record<AircraftModelKey, Vec3> = {
   b737: [0, 0, -1],
-  narrowbody: [1, 0, 0],
-  generic: [1, 0, 0],
-  "widebody-2eng": [0, 0, 1],
-  "widebody-4eng": [0, 0, 1],
-  a380: [0, 0, 1],
-  "regional-jet": [0, 0, 1],
-  bizjet: [0, 0, 1],
-  helicopter: [0, 0, 1],
-  glider: [0, 0, 1],
-  fighter: [0, 0, 1],
-  turboprop: [0, 0, 1],
-  "light-prop": [0, 0, 1],
-  drone: [0, 0, 1],
+  narrowbody: [0, 0, -1],
+  generic: [0, 0, -1],
+  "widebody-2eng": [0, 0, -1],
+  "widebody-4eng": [0, 0, -1],
+  a380: [0, 0, -1],
+  "regional-jet": [0, 0, -1],
+  bizjet: [0, 0, -1],
+  helicopter: [0, 0, -1],
+  glider: [0, 0, -1],
+  fighter: [0, 0, -1],
+  turboprop: [0, 0, -1],
+  "light-prop": [0, 0, -1],
+  drone: [0, 0, -1],
 };
 
 test("every model climbs nose up and banks wing down along its track", () => {

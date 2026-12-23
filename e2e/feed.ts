@@ -12,6 +12,8 @@ export type Craft = {
   callsign: string | null;
   registration?: string | null;
   type?: string | null;
+  /** Emitter category as the feeds send it, such as "B6" for a drone. */
+  category?: string | null;
   /** Offset from the asked point, in degrees. */
   dlat?: number;
   dlon?: number;
@@ -68,7 +70,7 @@ export function mainReply(sky: Craft[], lat: number, lon: number) {
         callsign: c.callsign,
         registration: c.registration ?? null,
         type: c.type ?? null,
-        category: null,
+        category: c.category ?? null,
         squawk: null,
         military: Boolean((c.dbFlags ?? 0) & 1),
         ...place(c, lat, lon),
@@ -97,6 +99,7 @@ export function backupReply(sky: Craft[], lat: number, lon: number) {
       flight: c.callsign ?? undefined,
       r: c.registration ?? undefined,
       t: c.type ?? undefined,
+      category: c.category ?? undefined,
       ...place(c, lat, lon),
       alt_baro: c.onGround ? "ground" : c.altitude === undefined ? 30000 : c.altitude,
       gs: 300,
