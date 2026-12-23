@@ -78,7 +78,8 @@ export function About() {
           Live positions come from {a("https://freeflightmap.com", "FreeFlightMap")}
           {backup && (
             <>
-              , with {a("https://avioadsb.org", "AvioADSB")} (CC BY-NC 4.0) as the backup
+              , with {a("https://avioadsb.org", "AvioADSB")} (
+              {a("https://creativecommons.org/licenses/by-nc/4.0/", "CC BY-NC 4.0")}) as the backup
             </>
           )}
           . Aircraft broadcast them and volunteers&apos; receivers pick them up, so some are

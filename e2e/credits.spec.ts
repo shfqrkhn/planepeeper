@@ -55,6 +55,10 @@ test("credits: About names the feeds used, the source and every licence", async 
   const about = page.getByRole("dialog");
   await expect(about).toContainText("FreeFlightMap");
   await expect(about).toContainText("AvioADSB");
+  await expect(about.getByRole("link", { name: "CC BY-NC 4.0" })).toHaveAttribute(
+    "href",
+    "https://creativecommons.org/licenses/by-nc/4.0/",
+  );
   await expect(about).toContainText("7 days");
   await expect(about).not.toContainText(/adsb\.lol|adsb\.fi|airplanes\.live|OpenSky/);
   await expect(about.getByRole("link", { name: "Source code" })).toHaveAttribute("href", /github\.com/);

@@ -13,12 +13,12 @@ const HOSTS = [
   "https://tiles-c.basemaps.cartocdn.com",
   "https://tiles-d.basemaps.cartocdn.com",
   "https://tiles.openfreemap.org",
-  "https://s3.amazonaws.com",
+  "https://s3.amazonaws.com/elevation-tiles-prod/",
   "https://api.rainviewer.com",
   "https://tilecache.rainviewer.com",
   // routes and place search
   "https://api.adsbdb.com",
-  "https://raw.githubusercontent.com",
+  "https://raw.githubusercontent.com/vradarserver/standing-data/main/",
   "https://nominatim.openstreetmap.org",
 ];
 

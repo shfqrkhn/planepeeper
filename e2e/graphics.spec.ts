@@ -57,6 +57,15 @@ function closest(tiles: string[]) {
   return { zoom, at: new Set(tiles.filter((t) => t.startsWith(`/${zoom}/`))) };
 }
 
+/** Waits out the app's opening flight (2.8 s), which would undo an early zoom. */
+async function settled(page: Page, tiles: string[]) {
+  let seen = 0;
+  while (seen === 0 || seen !== tiles.length) {
+    seen = tiles.length;
+    await page.waitForTimeout(3_000);
+  }
+}
+
 async function moveCamera(page: Page) {
   const { width, height } = page.viewportSize()!;
   await page.mouse.dblclick(width * 0.25, height * 0.3);
@@ -69,6 +78,7 @@ for (const which of ["map", "aircraft", "both"] as const) {
   test(`graphics: losing the ${which} graphics brings the same view back`, async ({ page }) => {
     const { feeds, tiles } = await open(page);
     const start = closest(tiles).zoom;
+    await settled(page, tiles);
     await moveCamera(page);
     const before = closest(tiles);
     expect(before.zoom).toBeGreaterThan(start);
