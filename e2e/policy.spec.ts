@@ -17,6 +17,7 @@ async function refusedBy(page: Page, attempt: string) {
           repository: () => fetch("https://raw.githubusercontent.com/someone/else/main/a.csv"),
           image: () => (new Image().src = "https://example.com/a.png"),
           script: () => document.head.append(Object.assign(document.createElement("script"), { textContent: "1" })),
+          style: () => document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "https://example.com/a.css" })),
           font: () => new FontFace("x", "url(https://example.com/a.woff2)").load(),
           // A data: worker, since another site's worker is refused before the policy is asked.
           worker: () => new Worker("data:text/javascript,1"),
@@ -43,6 +44,7 @@ for (const [attempt, rule] of [
   ["repository", "connect-src"],
   ["image", "img-src"],
   ["script", "script-src-elem"],
+  ["style", "style-src-elem"],
   ["font", "font-src"],
   ["worker", "worker-src"],
   ["base", "base-uri"],
