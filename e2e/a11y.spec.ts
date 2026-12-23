@@ -212,4 +212,13 @@ test("a11y: notch areas stay clear", async ({ page, browserName }) => {
   expect(search.x + search.width).toBeLessThanOrEqual(page.viewportSize()!.width - 20);
   const feed = (await page.getByRole("button", { name: /Flight data feed/ }).boundingBox())!;
   expect(feed.y + feed.height).toBeLessThanOrEqual(page.viewportSize()!.height - 34);
+  await page.getByRole("button", { name: "Settings" }).click();
+  const close = page.getByRole("dialog").getByRole("button", { name: /close/i }).first();
+  await expect
+    .poll(async () => {
+      const box = (await page.getByRole("dialog").locator("> *").last().boundingBox())!;
+      return box.y + box.height;
+    })
+    .toBeLessThanOrEqual(page.viewportSize()!.height - 34);
+  await expect(close).toBeVisible();
 });

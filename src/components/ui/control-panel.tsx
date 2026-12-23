@@ -264,7 +264,7 @@ function PanelDialog({
           damping: 30,
           mass: 0.8,
         }}
-        className="fixed inset-x-3 bottom-3 top-auto z-90 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-180 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:px-4"
+        className="fixed inset-x-3 bottom-3 top-auto z-90 max-sm:mb-[env(safe-area-inset-bottom)] sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-full sm:max-w-180 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:px-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="panel-dialog-title"

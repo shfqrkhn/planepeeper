@@ -69,11 +69,13 @@ export function FlightCard({ flight, onToggleFpv }: FlightCardProps) {
 
   return (
     <ScrollArea className="h-full" viewportClassName="pb-6">
-      <HeroBanner
-        photo={photos[0] ?? null}
-        loading={photosLoading}
-        alt={`${identity} aircraft`}
-      />
+      {process.env.NEXT_PUBLIC_SINGLE !== "1" && (
+        <HeroBanner
+          photo={photos[0] ?? null}
+          loading={photosLoading}
+          alt={`${identity} aircraft`}
+        />
+      )}
 
       <div className="px-6">
         <header className="flex min-h-16 items-center gap-3.5 py-5">

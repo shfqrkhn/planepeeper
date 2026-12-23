@@ -125,3 +125,11 @@ test("search: changing tabs sends nothing until search is pressed again", async 
   await page.waitForTimeout(2_000);
   expect(places.length).toBe(1);
 });
+
+test("search: tapping the tab already open keeps the search going", async ({ page }) => {
+  await mockFeed(page, { backup: knowsFar });
+  await open(page);
+  await type(page, "IX2680");
+  await page.getByRole("button", { name: "Flights" }).click();
+  await expect(dialog(page).getByRole("option", { name: /AXB2680/ })).toBeVisible({ timeout: 40_000 });
+});

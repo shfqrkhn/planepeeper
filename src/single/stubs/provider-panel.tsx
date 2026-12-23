@@ -66,7 +66,7 @@ export function ProviderDropdown(props: ProviderDropdownProps) {
 
 function FeedPanel({ onClose }: { onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
-  useDropdownDismiss(panel, true, onClose);
+  useDropdownDismiss(panel, true, onClose, "[data-feed-opener]");
   const status = useFeedStatus();
   const [hide, setHide] = useState(getHidePrivate);
   const feed = FEEDS[status.feed];
@@ -160,6 +160,7 @@ export function ProviderTrigger({ rateLimited, onClick }: ProviderTriggerProps) 
   return (
     <button
       type="button"
+      data-feed-opener
       onClick={onClick}
       className="-my-2 flex min-h-10 items-center gap-2 text-label text-muted-foreground hover:text-foreground"
       aria-label={`Flight data feed: ${label}${paused ? ", paused" : ""}`}

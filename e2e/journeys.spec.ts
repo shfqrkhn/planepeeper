@@ -147,3 +147,40 @@ test("journeys: a shared link the feed could not answer is asked again", async (
   await expect(page.getByRole("link", { name: /Flight data: FreeFlightMap/ })).toBeVisible({ timeout: 60_000 });
   expect(page.url()).toContain("fpv=a00009");
 });
+
+test("a second tap on the feed name closes its panel", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH);
+  const feed = page.getByRole("button", { name: /Flight data feed/ });
+  const panel = page.getByRole("dialog", { name: "Flight data feed" });
+  await feed.click();
+  await expect(panel).toBeVisible();
+  // The panel listens for outside presses from the next tick on.
+  await page.waitForTimeout(300);
+  await feed.click();
+  await expect(panel).toHaveCount(0);
+});
+
+test("search does not say nothing was found before it has looked", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Locations" }).click();
+  await page.getByRole("combobox").fill("Qqzzy");
+  await expect(page.getByRole("button", { name: "Search places worldwide" })).toBeVisible();
+  await expect(page.getByText("No results found")).toHaveCount(0);
+  await expect(page.getByText("Not on screen")).toBeVisible();
+});
+
+test("an aircraft card gives no room to a photo this build cannot show", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH);
+  await expect(count(page)).toHaveText("4", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Flights" }).click();
+  await page.getByRole("combobox").fill("TST202");
+  await page.getByRole("combobox").press("Enter");
+  await expect(page.getByText("N202TS").first()).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText(/No photo/)).toHaveCount(0);
+});

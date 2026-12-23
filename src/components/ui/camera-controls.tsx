@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import {
   useCallback,
   useRef,
@@ -187,6 +188,7 @@ function useGeolocation() {
       },
       () => {
         setLocating(false);
+        toast.error("Your location is not available. Check that location access is allowed.");
       },
       { timeout: 10_000, maximumAge: 300_000 },
     );

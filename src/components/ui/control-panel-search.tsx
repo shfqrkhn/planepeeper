@@ -328,6 +328,8 @@ export function SearchContent({
   );
 
   const handleModeChange = useCallback((newMode: SearchMode) => {
+    // The open tab again: a search under way must finish.
+    if (newMode === mode) return;
     setMode(newMode);
     // What was searched for one tab is not sent to the other tab's service.
     setSubmitted("");
@@ -339,7 +341,7 @@ export function SearchContent({
       setGeoResults([]);
       setGeoLoading(false);
     }
-  }, []);
+  }, [mode]);
 
   // ── Custom cmdk filter ─────────────────────────────────────────────
 
@@ -550,10 +552,12 @@ export function SearchContent({
           </div>
           <div className="text-center space-y-2">
             <p className="text-body font-medium text-muted-foreground">
-              No results found
+              {onSubmitOnly && query !== submitted ? "Not on screen" : "No results found"}
             </p>
             <p className="text-small text-subtle max-w-[220px] leading-relaxed">
-              {mode === "locations"
+              {onSubmitOnly && query.trim().length >= 2 && query !== submitted
+                ? "Use the search button above to look further"
+                : mode === "locations"
                 ? "Try an airport code, city name, or landmark"
                 : "Try a callsign like UAL123 or hex like a1b2c3"}
             </p>

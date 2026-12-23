@@ -4,11 +4,14 @@ export function useDropdownDismiss(
   ref: RefObject<HTMLElement | null>,
   open: boolean,
   onClose: () => void,
+  /** A selector for the button that opens it, which closes it by itself. */
+  opener?: string,
 ): void {
   // Close on click outside
   useEffect(() => {
     if (!open) return;
     function handleClick(e: MouseEvent) {
+      if (opener && (e.target as Element).closest?.(opener)) return;
       if (ref.current && !ref.current.contains(e.target as Node)) {
         onClose();
       }
@@ -21,7 +24,7 @@ export function useDropdownDismiss(
       clearTimeout(timer);
       document.removeEventListener("mousedown", handleClick);
     };
-  }, [ref, open, onClose]);
+  }, [ref, open, onClose, opener]);
 
   // Close on Escape
   useEffect(() => {

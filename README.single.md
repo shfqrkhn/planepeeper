@@ -8,6 +8,7 @@ kewonit, packed into one HTML file for phones. The Aeris author does not run or 
 Changed from Aeris since December 2026.
 
 - One file, no server. It works from any static host or from disk, and needs a network for live data.
+  It needs a browser from 2023 or later (iOS 16.4 or later on iPhone).
 - Live positions come from [FreeFlightMap](https://freeflightmap.com) (no key), with
   [AvioADSB](https://avioadsb.org) as the backup (CC BY-NC 4.0).
 - A "Hide private aircraft" setting, off at first. The main feed never sends aircraft whose owners asked to
@@ -42,7 +43,7 @@ build with `AERIS_SINGLE_BACKUP=off`. Never use the app for navigation or safety
 ## Weekly check
 
 `single-weekly.yml` asks each service once a week whether it is up and still answers browsers, and checks the
-shipped packages for new flaws. A failure opens an issue (turn Issues on in the fork). By hand:
+shipped packages for new flaws. A failure opens an issue (turn Issues on in the fork, and enable this workflow on its Actions page: a fork starts with schedules off). By hand:
 `node tools/single/check-services.mjs`.
 
 ## Licence

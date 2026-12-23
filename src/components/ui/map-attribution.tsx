@@ -35,7 +35,13 @@ export function MapAttribution({
   });
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const toggle = useCallback(() => setExpanded((prev) => !prev), []);
+  const foldTimer = useRef<number>(undefined);
+
+  // Once the person has opened or closed it, the first-load fold stands down.
+  const toggle = useCallback(() => {
+    window.clearTimeout(foldTimer.current);
+    setExpanded((prev) => !prev);
+  }, []);
 
   // Expand by default on larger screens (after mount to avoid hydration mismatch)
   useEffect(() => {
@@ -44,14 +50,14 @@ export function MapAttribution({
     const raf = window.requestAnimationFrame(
       SINGLE ? () => setExpanded(true) : sync,
     );
-    const fold = SINGLE
-      ? window.setTimeout(() => setExpanded(mq.matches), FOLD_AFTER_MS)
-      : undefined;
+    if (SINGLE) {
+      foldTimer.current = window.setTimeout(() => setExpanded(mq.matches), FOLD_AFTER_MS);
+    }
 
     mq.addEventListener("change", sync);
     return () => {
       window.cancelAnimationFrame(raf);
-      window.clearTimeout(fold);
+      window.clearTimeout(foldTimer.current);
       mq.removeEventListener("change", sync);
     };
   }, []);
@@ -76,8 +82,7 @@ export function MapAttribution({
   return (
     <div
       ref={containerRef}
-      // On a phone the open credit sits above the status bar, not over it.
-      className={`pointer-events-auto flex items-end justify-end ${SINGLE && expanded ? "max-sm:mb-28" : ""}`}
+      className="pointer-events-none flex items-end justify-end"
     >
       <AnimatePresence mode="wait">
         {expanded ? (
@@ -107,7 +112,7 @@ function CollapsedAttribution({ onExpand }: { onExpand: () => void }) {
       exit={{ opacity: 0, scale: 0.9 }}
       transition={{ duration: 0.15 }}
       onClick={onExpand}
-      className="flex h-5 w-5 items-center justify-center rounded-full transition-colors bg-background border border-border text-subtle"
+      className="pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full transition-colors bg-background border border-border text-subtle"
       aria-label="Show map attribution"
       title="Map data attribution"
     >
@@ -132,7 +137,10 @@ function ExpandedAttribution({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95, y: 4 }}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
-      className="flex items-center gap-1.5 rounded-md px-2 py-1 bg-background border border-border"
+      // On a phone the open credit sits above the status bar, not over it. The
+      // margin is here so the credit keeps it while it closes, and never drops
+      // onto what is being tapped.
+      className={`pointer-events-auto flex items-center gap-1.5 rounded-md px-2 py-1 bg-background border border-border ${SINGLE ? "max-sm:mb-9" : ""}`}
     >
       <button
         onClick={onCollapse}

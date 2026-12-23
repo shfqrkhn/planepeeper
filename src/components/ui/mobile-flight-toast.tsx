@@ -141,6 +141,11 @@ function PhotoCarouselHero({ photos, loading }: PhotoCarouselHeroProps) {
   const hasPhotos = photos.length > 0;
   const showPhotos = !loading && hasPhotos;
 
+  // The single-file build has no photo service: leave only room for the handle.
+  if (process.env.NEXT_PUBLIC_SINGLE === "1" && !hasPhotos) {
+    return <div className="h-3" />;
+  }
+
   return (
     <div className="relative h-48 w-full overflow-hidden bg-card">
       {!loading && !hasPhotos && (

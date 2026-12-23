@@ -79,9 +79,12 @@ for (const which of ["map", "aircraft", "both"] as const) {
     const { feeds, tiles } = await open(page);
     const start = closest(tiles).zoom;
     await settled(page, tiles);
-    await moveCamera(page);
+    // A double-tap that lands while the map is busy is lost, so try again.
+    await expect(async () => {
+      await moveCamera(page);
+      expect(closest(tiles).zoom).toBeGreaterThan(start);
+    }).toPass({ timeout: 30_000 });
     const before = closest(tiles);
-    expect(before.zoom).toBeGreaterThan(start);
     const asked = feeds.asked.length;
     const drawnAt = tiles.length;
 

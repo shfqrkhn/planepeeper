@@ -113,3 +113,53 @@ test("credits: every packed package shows its licence text", async ({ page }) =>
   );
   expect(empty).toEqual([]);
 });
+
+test("credits: a credit opened by hand stays open past the first fold", async ({ page }) => {
+  await open(page);
+  // Sent straight to the button: a slow engine can fold it before a tap settles.
+  await page.getByRole("button", { name: "Collapse attribution" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "Show map attribution" }).click();
+  await expect(mapCredit(page)).toBeVisible();
+  await page.waitForTimeout(6_000);
+  await expect(mapCredit(page)).toBeVisible();
+});
+
+test("credits: a folding credit does not drop onto what is under it", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH);
+  const credit = page.getByTestId("map-credit");
+  await expect(credit).toBeVisible();
+  // Opened by hand, so the first-load fold cannot take it away before it is measured.
+  await page.getByRole("button", { name: "Collapse attribution" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "Show map attribution" }).click();
+  await expect(credit).toBeVisible();
+  // Let the opening animation settle, then follow the credit while it closes.
+  await page.waitForTimeout(1_000);
+  const drop = await credit.evaluate(
+    (el) =>
+      new Promise<number>((resolve) => {
+        const start = el.getBoundingClientRect().top;
+        let lowest = start;
+        const follow = () => {
+          if (!el.isConnected) return resolve(lowest - start);
+          lowest = Math.max(lowest, el.getBoundingClientRect().top);
+          requestAnimationFrame(follow);
+        };
+        el.querySelector("button")!.click();
+        requestAnimationFrame(follow);
+      }),
+  );
+  expect(drop).toBeLessThan(20);
+});
+
+test("credits: the map controls stay put when the credit folds", async ({ page }) => {
+  await open(page);
+  await expect(mapCredit(page)).toBeVisible();
+  const controls = page.getByRole("button", { name: "Map controls" });
+  // Let the opening animations settle before measuring.
+  await page.waitForTimeout(1_500);
+  const before = (await controls.boundingBox())!;
+  await expect(mapCredit(page)).toBeHidden({ timeout: 10_000 });
+  await page.waitForTimeout(500);
+  expect((await controls.boundingBox())!.y).toBeCloseTo(before.y, 0);
+});

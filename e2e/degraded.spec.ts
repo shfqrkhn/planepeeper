@@ -103,21 +103,35 @@ test("degraded: the weather radar is credited with a link while it shows", async
   await open(page);
   const radar = page.getByRole("switch", { name: /Weather radar/ });
   const link = page.locator('a[href="https://www.rainviewer.com/"]');
-  // Phones fold the credit after a few seconds, so it is opened before each look.
+  // Phones fold the credit a few seconds after load, so each look waits for that and opens it.
   const credit = async (flip: boolean) => {
     await page.getByRole("button", { name: "Settings" }).click();
     if (flip || (await radar.isChecked())) await radar.click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const folded = page.getByRole("button", { name: "Show map attribution" });
-    const open = page.getByTestId("map-credit");
-    await expect(folded.or(open)).toBeVisible();
-    if (await folded.isVisible()) await folded.click();
-    await expect(open).toBeVisible();
+    await expect(folded).toBeVisible({ timeout: 10_000 });
+    await folded.click();
+    await expect(page.getByTestId("map-credit")).toBeVisible();
   };
   await credit(false);
   await expect(link).toHaveCount(0);
   await credit(true);
   await expect(link).toHaveCount(1);
   await expect(link).toContainText("RainViewer");
+});
+
+test("degraded: a refused location says so", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (_ok, fail) =>
+      fail?.({ code: 1, message: "denied" } as GeolocationPositionError);
+  });
+  await mockFeed(page);
+  await open(page);
+  await page.getByRole("button", { name: "Map controls" }).click();
+  await page.getByRole("button", { name: "Fly to my location" }).click();
+  const message = page.locator("[data-sonner-toast]").filter({ hasText: "Your location is not available" });
+  await expect(message).toBeVisible();
+  // Bare words over the map cannot be read.
+  await expect(message).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });

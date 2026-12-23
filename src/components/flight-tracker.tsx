@@ -934,7 +934,9 @@ function FlightTrackerInner({
         )}
 
         {!fpvIcao24 && (
-          <div className="pointer-events-none absolute bottom-0 right-3 mb-3 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4 sm:mb-0">
+          <div
+            className={`pointer-events-none absolute bottom-0 right-3 mb-3 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4 sm:mb-0 ${process.env.NEXT_PUBLIC_SINGLE === "1" ? "max-sm:pb-7" : ""}`}
+          >
             <MapControlsFold small={smallScreen}>
               {smallScreen && (
                 <div className="pointer-events-auto">
@@ -948,7 +950,10 @@ function FlightTrackerInner({
                 <AltitudeLegend />
               </div>
             </MapControlsFold>
-            <div>
+            {/* On a phone the credit goes on top, so folding it moves nothing. */}
+            <div
+              className={process.env.NEXT_PUBLIC_SINGLE === "1" ? "max-sm:order-first" : undefined}
+            >
               <MapAttribution
                 cartoLost={mapLost}
                 styleId={mapStyle.id}
