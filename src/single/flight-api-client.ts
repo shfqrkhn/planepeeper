@@ -105,9 +105,9 @@ let lastInputAt: number;
 // Used when the browser blocks storage; lasts until the page closes.
 let hidePrivate: boolean;
 
-function storage<T>(use: (s: Storage) => T, otherwise: T): T {
+function storage<T>(read: (s: Storage) => T, otherwise: T): T {
   try {
-    return use(localStorage);
+    return read(localStorage);
   } catch {
     return otherwise;
   }
@@ -422,7 +422,7 @@ async function ask(
   };
 }
 
-function use(id: FeedId): void {
+function selectFeed(id: FeedId): void {
   if (current === id) return;
   current = id;
   announce(FEED_STATUS_EVENT);
@@ -437,7 +437,7 @@ async function area(
   options?: ParseOptions,
 ): Promise<Answer | null> {
   const fromBackup = () => {
-    use("avioadsb");
+    selectFeed("avioadsb");
     const radius = Math.max(1, Math.min(BACKUP_NM, nm));
     return ask("avioadsb", `/point/${lat}/${lon}/${radius}`, signal, options);
   };
@@ -455,7 +455,7 @@ async function area(
     // Busy is not broken: it neither counts against the feed nor clears it.
     if (answer) failures = 0;
     if (answer || !onBackup) {
-      use("freeflightmap");
+      selectFeed("freeflightmap");
       return answer;
     }
   } catch (error) {
