@@ -105,3 +105,23 @@ test("search: a callsign holding HTML stays text", async ({ page }) => {
   expect(alerted).toBe(false);
   noErrors();
 });
+
+test("search: changing tabs sends nothing until search is pressed again", async ({ page }) => {
+  const feeds = await mockFeed(page);
+  const places: string[] = [];
+  await page.route(/nominatim/, (route) => {
+    places.push(route.request().url());
+    return route.fulfill({ headers: { "access-control-allow-origin": "*" }, json: [] });
+  });
+  await open(page);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("combobox").fill("ZZY987");
+  await page.getByRole("combobox").press("Enter");
+  await expect.poll(() => places.length).toBe(1);
+  await page.getByRole("button", { name: "Flights" }).click();
+  await page.waitForTimeout(2_000);
+  expect(lookups(feeds)).toEqual([]);
+  await page.getByRole("button", { name: "Locations" }).click();
+  await page.waitForTimeout(2_000);
+  expect(places.length).toBe(1);
+});

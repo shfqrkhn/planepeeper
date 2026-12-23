@@ -1,7 +1,7 @@
 // Puts the notices of everything packed into the page inside the page.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { packagesFrom } from "./shipped.mjs";
+import { packagesFrom, unseen } from "./shipped.mjs";
 
 const read = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n").trim();
 
@@ -29,7 +29,7 @@ function licenceText(home) {
 }
 
 export function notices(root) {
-  const ids = new Set();
+  const ids = new Set(unseen(root));
   return {
     name: "aeris-single-notices",
     enforce: "post",

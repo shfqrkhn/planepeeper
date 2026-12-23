@@ -349,4 +349,13 @@ describe("the network coming back", () => {
     await point();
     assert.ok(calls[0].startsWith(MAIN), calls[0]);
   });
+
+  it("goes back to the backup after one failure when the main feed is still down", async () => {
+    await toBackup();
+    retryMainNow();
+    mock.timers.tick(30_000);
+    calls = [];
+    await point();
+    assert.ok(calls.at(-1)!.startsWith(BACKUP), String(calls));
+  });
 });

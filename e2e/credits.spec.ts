@@ -60,6 +60,13 @@ test("credits: About names the feeds used, the source and every licence", async 
     "https://creativecommons.org/licenses/by-nc/4.0/",
   );
   await expect(about).toContainText("7 days");
+  await expect(about).toContainText("Changed from Aeris since December 2026");
+  await expect(about).toContainText("callsign");
+  await expect(about.getByRole("link", { name: "adsbdb" })).toHaveAttribute("href", "https://www.adsbdb.com");
+  await expect(about.getByRole("link", { name: "Virtual Radar Server standing data" })).toHaveAttribute(
+    "href",
+    "https://github.com/vradarserver/standing-data",
+  );
   await expect(about).not.toContainText(/adsb\.lol|adsb\.fi|airplanes\.live|OpenSky/);
   await expect(about.getByRole("link", { name: "Source code" })).toHaveAttribute("href", /github\.com/);
   await expect(about.getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", /\/issues$/);
@@ -67,6 +74,10 @@ test("credits: About names the feeds used, the source and every licence", async 
   await about.getByText("Licences", { exact: true }).click();
   const text = (await about.textContent()) ?? "";
   const packages = await shippedPackages(process.cwd());
+  // Code the bundler cannot see: packed inside MapLibre's build, or turned into CSS.
+  expect(packages.map((p) => p.name)).toEqual(
+    expect.arrayContaining(["earcut", "kdbush", "pbf", "potpack", "quickselect", "tinyqueue", "@mapbox/point-geometry", "tailwindcss"]),
+  );
   expect(packages.filter((p) => !text.includes(`${p.name} ${p.version}`)).map((p) => p.name)).toEqual([]);
   for (const notice of [
     "GNU AFFERO GENERAL PUBLIC LICENSE",

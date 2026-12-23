@@ -5,6 +5,8 @@ kewonit, packed into one HTML file for phones. The Aeris author does not run or 
 
 ## What differs from Aeris
 
+Changed from Aeris since December 2026.
+
 - One file, no server. It works from any static host or from disk, and needs a network for live data.
 - Live positions come from [FreeFlightMap](https://freeflightmap.com) (no key), with
   [AvioADSB](https://avioadsb.org) as the backup (CC BY-NC 4.0).
@@ -12,6 +14,9 @@ kewonit, packed into one HTML file for phones. The Aeris author does not run or 
   be hidden; the backup does, unless the setting is on.
 - No accounts, keys, tracking, live radio, aircraft photos or airline logos. No weather forecast; the
   latest airport weather report is shown.
+- Opening an aircraft looks up its route in
+  [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data) on GitHub and by
+  callsign at [adsbdb](https://www.adsbdb.com).
 - A content policy in the page lists every host it may reach.
 
 ## Build

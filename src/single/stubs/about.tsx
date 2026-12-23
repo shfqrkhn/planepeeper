@@ -72,7 +72,7 @@ export function About() {
         <p>
           An unofficial build of {a("https://github.com/kewonit/aeris", "Aeris")}, the 3D
           flight tracker by kewonit, packed into one page for phones. The Aeris author does
-          not run or endorse it.
+          not run or endorse it. Changed from Aeris since December 2026.
         </p>
         <p>
           Live positions come from {a("https://freeflightmap.com", "FreeFlightMap")}
@@ -89,6 +89,11 @@ export function About() {
           FreeFlightMap keeps your network address for 7 days. The map and pictures come
           from other hosts, which see your address too. A place search goes to OpenStreetMap
           and a flight search to the flight feeds, only when you press search.
+        </p>
+        <p>
+          Opening an aircraft looks up its route: its airline&apos;s file in{" "}
+          {a("https://github.com/vradarserver/standing-data", "Virtual Radar Server standing data")}{" "}
+          on GitHub, and its callsign at {a("https://www.adsbdb.com", "adsbdb")}.
         </p>
         <p>
           Free software under the AGPL-3.0: {a(__SOURCE_URL__, "Source code")} ·{" "}

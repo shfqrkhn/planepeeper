@@ -129,7 +129,7 @@ export const resetFeedsForTests = start;
 
 /** A lost network is not a broken feed: try the main one first again. */
 export function retryMainNow(): void {
-  failures = 0;
+  // The failure count stays, so a main feed still down hands back to the backup.
   retryMainAt = 0;
 }
 

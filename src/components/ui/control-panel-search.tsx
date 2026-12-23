@@ -329,6 +329,8 @@ export function SearchContent({
 
   const handleModeChange = useCallback((newMode: SearchMode) => {
     setMode(newMode);
+    // What was searched for one tab is not sent to the other tab's service.
+    setSubmitted("");
     setLookupError(null);
     if (newMode === "locations") {
       setGlobalFlights([]);

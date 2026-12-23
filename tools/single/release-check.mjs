@@ -39,6 +39,7 @@ need(page.includes(version), "the page does not show its version");
 need(!page.includes("api.flyitalyadsb.com"), "the page still names a feed that needs a key");
 const source = process.env.AERIS_SOURCE_URL;
 need(!source || page.includes(source), "the page does not link this exact source");
+if (!source) console.warn("warning: AERIS_SOURCE_URL is not set, so this file links only to upstream Aeris. Do not publish it.");
 
 const notices = page.match(/<script type="application\/json" id="licences">(.*?)<\/script>/s);
 need(notices, "the page carries no licence notices");
