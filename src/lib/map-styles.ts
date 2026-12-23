@@ -191,11 +191,29 @@ export type AttributionEntry = {
 /** Returns the proper attribution entries for a given map style. */
 export function getAttributions(
   styleId: string,
-  options?: { showAirspace?: boolean },
+  options?: { showAirspace?: boolean; cartoLost?: boolean },
 ): AttributionEntry[] {
   const base: AttributionEntry[] = [];
+  // The backup stands in only for the CARTO maps.
+  const backup = options?.cartoLost && /^(dark|voyager)/.test(styleId);
 
-  switch (styleId) {
+  switch (backup ? "openfreemap" : styleId) {
+    case "openfreemap":
+      base.push(
+        { label: "OpenFreeMap", url: "https://openfreemap.org/" },
+        { label: "OpenMapTiles", url: "https://www.openmaptiles.org/" },
+        {
+          label: "OpenStreetMap",
+          url: "https://www.openstreetmap.org/copyright",
+        },
+      );
+      if (styleId === "dark-terrain") {
+        base.push({
+          label: "AWS/Mapzen Terrain",
+          url: "https://registry.opendata.aws/terrain-tiles/",
+        });
+      }
+      break;
     case "dark":
     case "dark-labels":
     case "dark-terrain":

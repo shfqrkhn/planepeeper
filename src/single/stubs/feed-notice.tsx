@@ -18,6 +18,8 @@ export function FeedNotice({
   retryIn,
   empty,
   linkMissing,
+  mapLost,
+  radarLost,
   onRandomAirport,
 }: FeedNoticeProps) {
   const { feed, problem, blockedUntil } = useFeedStatus();
@@ -33,25 +35,37 @@ export function FeedNotice({
             : empty
               ? `No aircraft heard within ${feed === "avioadsb" ? 100 : 25} nm`
             : null;
-  if (!text) return null;
+  const losses = [
+    mapLost && "Main map not available. Showing a backup map.",
+    radarLost && "Weather radar not available",
+  ].filter((line): line is string => Boolean(line));
+  const box =
+    "flex min-h-10 max-w-[calc(100vw-1.5rem)] items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 py-1 text-label text-warning";
 
   return (
-    <div
-      className="flex min-h-10 max-w-[calc(100vw-1.5rem)] items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 py-1 text-label text-warning"
-      role="status"
-    >
-      <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
-      {text}
-      {empty && !linkMissing && !problem && !rateLimited && (
-        <button
-          type="button"
-          onClick={onRandomAirport}
-          className="min-h-10 shrink-0 text-foreground underline underline-offset-2"
-        >
-          Try another city
-        </button>
+    <>
+      {losses.map((loss) => (
+        <div key={loss} className={box} role="status">
+          <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+          {loss}
+        </div>
+      ))}
+      {text && (
+        <div className={box} role="status">
+          <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
+          {text}
+          {empty && !linkMissing && !problem && !rateLimited && (
+            <button
+              type="button"
+              onClick={onRandomAirport}
+              className="min-h-10 shrink-0 text-foreground underline underline-offset-2"
+            >
+              Try another city
+            </button>
+          )}
+        </div>
       )}
-    </div>
+    </>
   );
 }
 

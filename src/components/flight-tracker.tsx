@@ -69,6 +69,7 @@ import { useIsMobile } from "@/hooks/use-is-mobile";
 import { useAirportBoard } from "@/hooks/use-airport-board";
 import { MobileFlightToast } from "@/components/ui/mobile-flight-toast";
 import type { MapStyle } from "@/lib/map-styles";
+import { basemapFor, isCartoStyle } from "@/lib/basemap-fallback";
 import type { City } from "@/lib/cities";
 import type { FlightState } from "@/lib/opensky";
 import type { FpvDrawnPosition } from "@/components/map/flight-layer-constants";
@@ -171,6 +172,10 @@ function FlightTrackerInner({
   const activeCity = cityOverride ?? hydratedCity;
   const mapStyle = styleOverride ?? hydratedStyle;
   const graphics = useGraphicsRestart(mapRef, activeCity.id);
+  const [cartoLost, setCartoLost] = useState(false);
+  const onCartoLost = useCallback(() => setCartoLost(true), []);
+  const [radarFailed, setRadarFailed] = useState(false);
+  const mapLost = cartoLost && isCartoStyle(mapStyle.style);
   const { settings, update } = useSettings();
   const { setTheme } = useTheme();
   const isMobile = useIsMobile();
@@ -767,7 +772,8 @@ function FlightTrackerInner({
           zoom={graphics.view?.zoom}
           pitch={graphics.view?.pitch}
           bearing={graphics.view?.bearing}
-          mapStyle={mapStyle.style}
+          mapStyle={basemapFor(mapStyle.style, cartoLost)}
+          onCartoLost={onCartoLost}
           terrainProfile={mapStyle.terrainProfile}
           isDark={mapStyle.dark}
           globeMode={settings.globeMode}
@@ -800,6 +806,7 @@ function FlightTrackerInner({
             visible={settings.showWeatherRadar}
             opacity={settings.weatherRadarOpacity}
             bounds={airspaceBounds}
+            onFailed={setRadarFailed}
           />
           <FlightLayers
             flights={displayFlights}
@@ -894,6 +901,8 @@ function FlightTrackerInner({
                 atc={atc}
                 atcToggle={atcToggle}
                 source={source}
+                mapLost={mapLost}
+                radarLost={radarFailed}
               />
             </div>
           </div>
@@ -930,6 +939,7 @@ function FlightTrackerInner({
             </MapControlsFold>
             <div>
               <MapAttribution
+                cartoLost={mapLost}
                 styleId={mapStyle.id}
                 showAirspace={showAirspace}
               />
@@ -940,7 +950,11 @@ function FlightTrackerInner({
         {fpvIcao24 && process.env.NEXT_PUBLIC_SINGLE === "1" && (
           <div className="pointer-events-auto absolute top-3 right-3 flex flex-col items-end gap-1">
             <FeedCredit />
-            <MapAttribution styleId={mapStyle.id} showAirspace={showAirspace} />
+            <MapAttribution
+              cartoLost={mapLost}
+              styleId={mapStyle.id}
+              showAirspace={showAirspace}
+            />
           </div>
         )}
 

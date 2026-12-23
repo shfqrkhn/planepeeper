@@ -27,6 +27,7 @@ import {
 } from "@/lib/map-styles";
 import { addBuildings3DLayer } from "./buildings-3d-layer";
 import { quietWithoutStyle } from "./lost-map";
+import { cartoLost } from "@/lib/basemap-fallback";
 
 // Increase parallel tile requests for faster DEM + base tile loading.
 // Default is 6; 16 allows terrain tiles to saturate HTTP/2 connections.
@@ -61,6 +62,8 @@ type MapProps = {
   bearing?: number;
   minZoom?: number;
   maxZoom?: number;
+  /** CARTO cannot be read; the parent picks another style. */
+  onCartoLost?: () => void;
 };
 
 export type MapRef = maplibregl.Map;
@@ -79,6 +82,7 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
     bearing = -20,
     minZoom = 2,
     maxZoom = 16,
+    onCartoLost,
   },
   ref,
 ) {
@@ -88,6 +92,11 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
   const appliedStyleRef = useRef<MapStyleSpec | null>(null);
 
   useImperativeHandle(ref, () => mapInstance as maplibregl.Map, [mapInstance]);
+
+  const onCartoLostRef = useRef(onCartoLost);
+  useEffect(() => {
+    onCartoLostRef.current = onCartoLost;
+  }, [onCartoLost]);
 
   // Ref that allows style-load callbacks to see the latest value without re-running effects
   const isDarkRef = useRef(isDark);
@@ -120,6 +129,12 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
     });
     quietWithoutStyle(map);
     appliedStyleRef.current = mapStyle;
+
+    map.on("error", (event) => {
+      if (cartoLost(event.error)) onCartoLostRef.current?.();
+      // Listening takes over MapLibre's own report.
+      else console.error(event.error);
+    });
 
     map.on("load", () => setIsLoaded(true));
     setMapInstance(map);
@@ -157,7 +172,9 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
   // Inject globe projection into every style change when globe mode is on.
   // In Mercator mode, skip projection injection entirely.
   useEffect(() => {
-    if (!mapInstance || !isLoaded) return;
+    if (!mapInstance) return;
+    // A style that never arrived also never loads: its replacement cannot wait.
+    if (!isLoaded && appliedStyleRef.current === mapStyle) return;
 
     // The map was already constructed with this style. Avoid parsing and
     // loading the same tiles a second time on the common Mercator path.
@@ -174,7 +191,9 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
 
     mapInstance.setStyle(
       mapStyle as maplibregl.StyleSpecification | string,
-      {
+      // MapLibre holds a transform back until the old style loads, and one that
+      // failed never does. Globe and terrain follow once the new style is in.
+      !isLoaded ? undefined : {
         transformStyle: (_prev, next) => {
           const style = next as MutableStyleSpecification;
 

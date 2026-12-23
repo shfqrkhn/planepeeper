@@ -12,6 +12,7 @@ import {
 type MapAttributionProps = {
   styleId: string;
   showAirspace?: boolean;
+  cartoLost?: boolean;
 };
 
 const SM_BREAKPOINT = 640;
@@ -19,9 +20,16 @@ const SM_BREAKPOINT = 640;
 const SINGLE = process.env.NEXT_PUBLIC_SINGLE === "1";
 const FOLD_AFTER_MS = 5_000;
 
-export function MapAttribution({ styleId, showAirspace }: MapAttributionProps) {
+export function MapAttribution({
+  styleId,
+  showAirspace,
+  cartoLost,
+}: MapAttributionProps) {
   const [expanded, setExpanded] = useState(false);
-  const attributions = getAttributions(styleId, { showAirspace });
+  const attributions = getAttributions(styleId, {
+    showAirspace,
+    cartoLost,
+  });
   const containerRef = useRef<HTMLDivElement>(null);
 
   const toggle = useCallback(() => setExpanded((prev) => !prev), []);
@@ -73,7 +81,11 @@ export function MapAttribution({ styleId, showAirspace }: MapAttributionProps) {
           <ExpandedAttribution
             key="expanded"
             attributions={attributions}
-            mapName={MAP_STYLES.find((s) => s.id === styleId)?.name}
+            mapName={
+            attributions[0]?.label === "OpenFreeMap"
+              ? "Backup"
+              : MAP_STYLES.find((s) => s.id === styleId)?.name
+          }
             onCollapse={toggle}
           />
         ) : (

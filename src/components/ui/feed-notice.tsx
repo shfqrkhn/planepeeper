@@ -10,6 +10,9 @@ export type FeedNoticeProps = {
   empty: boolean;
   /** A shared link's aircraft was not found. */
   linkMissing?: boolean;
+  /** The single-file build also names a lost map or weather radar. */
+  mapLost?: boolean;
+  radarLost?: boolean;
   onRandomAirport?: () => void;
 };
 

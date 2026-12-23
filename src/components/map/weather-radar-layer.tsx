@@ -47,6 +47,8 @@ type WeatherRadarLayerProps = {
    * restriction.
    */
   bounds?: AirspaceBounds | null;
+  /** Told when the radar's list or pictures cannot be had, and when they can. */
+  onFailed?: (failed: boolean) => void;
 };
 
 /** Add the radar raster source and layer to the map. */
@@ -129,6 +131,7 @@ export function WeatherRadarLayer({
   visible,
   opacity,
   bounds = null,
+  onFailed,
 }: WeatherRadarLayerProps) {
   const { map, isLoaded } = useMap();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -164,16 +167,18 @@ export function WeatherRadarLayer({
 
       try {
         const res = await fetch(RAINVIEWER_API, { signal: controller.signal });
-        if (!res.ok) return;
+        if (!res.ok) return onFailed?.(true);
         const data: RainViewerResponse = await res.json();
         const frames = data.radar?.past;
-        if (!frames || frames.length === 0) return;
+        if (!frames || frames.length === 0) return onFailed?.(true);
 
         // Bail if aborted while parsing or the caller cancelled.
         if (controller.signal.aborted || cancelled?.current) return;
 
         const latest = frames[frames.length - 1];
         const tileUrl = proxyTileUrl(latest.time);
+
+        onFailed?.(false);
 
         // Skip if same frame already loaded AND the source still exists.
         const source = map.getSource(SOURCE_ID);
@@ -208,10 +213,25 @@ export function WeatherRadarLayer({
       } catch (err) {
         // Ignore AbortError (expected on cleanup) and network failures (retry next interval)
         if (err instanceof DOMException && err.name === "AbortError") return;
+        onFailed?.(true);
       }
     },
-    [map],
+    [map, onFailed],
   );
+
+  // A picture that fails after the list arrived.
+  useEffect(() => {
+    if (!map || !visible) return;
+    const onError = (event: object) => {
+      if ((event as { sourceId?: string }).sourceId === SOURCE_ID) {
+        onFailed?.(true);
+      }
+    };
+    map.on("error", onError);
+    return () => {
+      map.off("error", onError);
+    };
+  }, [map, visible, onFailed]);
 
   // ── Lifecycle + bounds ────────────────────────────────────────────
   // Same architectural principle as the airspace layer: cleanup does
@@ -226,6 +246,7 @@ export function WeatherRadarLayer({
     const cancelled = { current: false };
 
     if (!visible) {
+      onFailed?.(false);
       removeRadarFromMap(map);
       currentTimeRef.current = null;
       return () => {
@@ -257,7 +278,7 @@ export function WeatherRadarLayer({
       abortRef.current?.abort();
       // NOTE: do NOT remove source/layer here. See architectural note above.
     };
-  }, [map, isLoaded, visible, boundsKey, updateRadarTiles]);
+  }, [map, isLoaded, visible, boundsKey, updateRadarTiles, onFailed]);
 
   // Toggle opacity in place when slider moves (no rebuild).
   useEffect(() => {

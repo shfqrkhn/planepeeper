@@ -31,6 +31,8 @@ type StatusBarProps = {
   /** The feed answered with no aircraft. */
   empty?: boolean;
   linkMissing?: boolean;
+  mapLost?: boolean;
+  radarLost?: boolean;
   onNorthUp?: () => void;
   onResetView?: () => void;
   onRandomAirport?: () => void;
@@ -51,6 +53,8 @@ export function StatusBar({
   retryIn = 0,
   empty = false,
   linkMissing = false,
+  mapLost = false,
+  radarLost = false,
   onNorthUp,
   onResetView,
   onRandomAirport,
@@ -122,6 +126,8 @@ export function StatusBar({
         retryIn={retryIn}
         empty={empty}
         linkMissing={linkMissing}
+        mapLost={mapLost}
+        radarLost={radarLost}
         onRandomAirport={onRandomAirport}
       />
 
