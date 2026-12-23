@@ -43,6 +43,8 @@ type Feed = {
   pollMs: number;
   /** Least time between two requests. */
   gapMs: number;
+  /** Widest search the feed accepts, in nautical miles. */
+  maxNm: number;
   area: (lat: string, lon: string, nm: number) => string;
   base: string;
 };
@@ -52,6 +54,7 @@ const FEEDS: Record<FeedId, Feed> = {
     label: "AvioADSB",
     pollMs: 30_000,
     gapMs: 10_100,
+    maxNm: 100, // the keyless tier answers 422 beyond this
     base: "https://avioadsb.org/v1",
     area: (lat, lon, nm) => `/point/${lat}/${lon}/${nm}`,
   },
@@ -59,6 +62,7 @@ const FEEDS: Record<FeedId, Feed> = {
     label: "FlyItalyADSB",
     pollMs: 10_000,
     gapMs: 2_100,
+    maxNm: MAX_RADIUS_NM,
     base: "https://api.flyitalyadsb.com/api/aircraft/v2",
     area: (lat, lon, nm) => `/lat/${lat}/lon/${lon}/dist/${nm}`,
   },
@@ -253,7 +257,7 @@ export async function fetchFlightsByPoint(
   const cLon = Math.max(-180, Math.min(180, lon)).toFixed(4);
   const nm = Math.max(
     1,
-    Math.min(MAX_RADIUS_NM, Math.round(radiusDeg * NM_PER_DEG_LAT)),
+    Math.min(FEEDS[activeFeed()].maxNm, Math.round(radiusDeg * NM_PER_DEG_LAT)),
   );
   const result = await request(
     (feed) => feed.area(cLat, cLon, nm),

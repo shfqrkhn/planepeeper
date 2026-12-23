@@ -129,7 +129,9 @@ function FeedPanel({ onClose }: { onClose: () => void }) {
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="done"
-            className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-[16px] text-foreground outline-none focus-visible:border-tint"
+            // Below 16px, phones zoom the page when the field is focused.
+            style={{ fontSize: 16 }}
+            className="min-h-10 w-full rounded-lg border border-border bg-card px-3 text-foreground outline-none focus-visible:border-tint"
           />
           <div className="flex gap-2">
             <button type="submit" className={button}>

@@ -151,3 +151,23 @@ describe("single-file feed client", () => {
     assert.equal(getFeedStatus().problem, "down");
   });
 });
+
+describe("search radius", () => {
+  it("stays within the keyless feed's 100 nm limit", async () => {
+    const realFetch = globalThis.fetch;
+    let asked = "";
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      asked = String(input);
+      return new Response(JSON.stringify({ ac: [], now: Date.now() }), {
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    try {
+      resetFeedsForTests();
+      await fetchFlightsByPoint(37.6, -122.4, 2.5);
+      assert.ok(asked.endsWith("/100"), asked);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

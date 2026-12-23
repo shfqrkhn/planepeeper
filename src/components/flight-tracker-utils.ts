@@ -69,16 +69,29 @@ function cityPathname(city: City): string {
   return buildCanonicalCityPath(city);
 }
 
+/**
+ * A static page has only one path, so the single-file build names the city in
+ * the query; a `/city/…` path would be a 404 on reload.
+ */
+function writeCity(url: URL, city: City): void {
+  if (process.env.NEXT_PUBLIC_SINGLE !== "1") {
+    url.searchParams.delete("city");
+    url.pathname = cityPathname(city);
+  } else if (findCityByCode(city.iata)) {
+    url.searchParams.set("city", city.iata.toLowerCase());
+  } else {
+    url.searchParams.delete("city");
+  }
+}
+
 export function syncCityToUrl(city: City): void {
   if (typeof window === "undefined") return;
   try {
     const url = new URL(window.location.href);
-    // Legacy ?city=… must go - canonical is now the pathname.
-    url.searchParams.delete("city");
     url.searchParams.delete("from");
     url.searchParams.delete("to");
     url.searchParams.delete("fpv");
-    url.pathname = cityPathname(city);
+    writeCity(url, city);
     window.history.replaceState(
       null,
       "",
@@ -93,7 +106,8 @@ export function syncFpvToUrl(icao24: string | null, activeCity?: City): void {
   if (typeof window === "undefined") return;
   try {
     const url = new URL(window.location.href);
-    url.searchParams.delete("city");
+    // The single-file build keeps the city in the query.
+    if (process.env.NEXT_PUBLIC_SINGLE !== "1") url.searchParams.delete("city");
     url.searchParams.delete("from");
     url.searchParams.delete("to");
     if (icao24) {
@@ -101,9 +115,7 @@ export function syncFpvToUrl(icao24: string | null, activeCity?: City): void {
       // Keep the current pathname so the URL still reflects the active city.
     } else {
       url.searchParams.delete("fpv");
-      if (activeCity) {
-        url.pathname = cityPathname(activeCity);
-      }
+      if (activeCity) writeCity(url, activeCity);
     }
     window.history.replaceState(
       null,
