@@ -72,3 +72,7 @@ scripts/heap-analysis/
 
 # single-file build output
 /dist
+
+# browser test output
+/test-results/
+/playwright-report/

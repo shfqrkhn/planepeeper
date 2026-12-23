@@ -159,7 +159,7 @@ export function StatusBar({
             <Plane
               className="h-3 w-3 text-subtle"
             />
-            <span
+            <span data-testid="flight-count"
               className="text-caption text-muted-foreground"
             >
               {flightCount}
