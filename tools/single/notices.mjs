@@ -5,6 +5,20 @@ import { packagesFrom } from "./shipped.mjs";
 
 const read = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n").trim();
 
+const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+
+/** Some MIT packages ship no licence file; the text then comes from here. */
+function statedLicence(home, license) {
+  if (license !== "MIT") return "";
+  const { author } = JSON.parse(read(join(home, "package.json")));
+  const name = typeof author === "string" ? author : author?.name;
+  return `MIT License\n\nCopyright (c) ${name ?? "the package authors"}\n\n${MIT}`;
+}
+
 /** The licence and notice files a package carries, as one text. */
 function licenceText(home) {
   return readdirSync(home, { withFileTypes: true })
@@ -40,7 +54,7 @@ export function notices(root) {
             name,
             version,
             license,
-            text: licenceText(home),
+            text: licenceText(home) || statedLicence(home, license),
           })),
           agpl: read(join(root, "LICENSE")),
           gpl: read(join(root, "tools/single/licences/GPL-2.0.txt")),

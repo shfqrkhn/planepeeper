@@ -79,3 +79,45 @@ test("degraded: radar pictures that fail are named too", async ({ page }) => {
   await expect(page.getByText("Weather radar not available")).toBeVisible();
   noErrors();
 });
+
+test("degraded: opened with no map service, the map comes back with the network", async ({ page }) => {
+  await mockFeed(page);
+  const gone = /cartocdn\.com|openfreemap\.org/;
+  const abort = (route: { abort(): Promise<void> }) => route.abort();
+  await page.route(gone, abort);
+  await open(page);
+  await expect(page.getByText("Main map not available. Showing a backup map.")).toBeVisible();
+  // The aircraft layer is a second canvas, made only once a map has loaded.
+  await expect(page.locator("canvas")).toHaveCount(1);
+  await page.unroute(gone, abort);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator("canvas")).toHaveCount(2);
+  await expect(page.getByText("Main map not available. Showing a backup map.")).toHaveCount(0);
+});
+
+test("degraded: the weather radar is credited with a link while it shows", async ({ page }) => {
+  await mockFeed(page);
+  await page.route(/api\.rainviewer\.com/, (route) =>
+    route.fulfill({ headers: CORS, json: { radar: { past: [{ time: 1_700_000_000 }] } } }),
+  );
+  await open(page);
+  const radar = page.getByRole("switch", { name: /Weather radar/ });
+  const link = page.locator('a[href="https://www.rainviewer.com/"]');
+  // Phones fold the credit after a few seconds, so it is opened before each look.
+  const credit = async (flip: boolean) => {
+    await page.getByRole("button", { name: "Settings" }).click();
+    if (flip || (await radar.isChecked())) await radar.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const folded = page.getByRole("button", { name: "Show map attribution" });
+    const open = page.getByTestId("map-credit");
+    await expect(folded.or(open)).toBeVisible();
+    if (await folded.isVisible()) await folded.click();
+    await expect(open).toBeVisible();
+  };
+  await credit(false);
+  await expect(link).toHaveCount(0);
+  await credit(true);
+  await expect(link).toHaveCount(1);
+  await expect(link).toContainText("RainViewer");
+});

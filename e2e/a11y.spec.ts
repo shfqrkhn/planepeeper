@@ -154,6 +154,8 @@ test("a11y: axe finds nothing serious on any panel", async ({ page }) => {
   await page.getByRole("combobox").fill("TST202");
   await page.getByRole("combobox").press("Enter");
   await expect(page.getByText("N202TS").first()).toBeVisible();
+  // A panel still fading out reads as low contrast.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await axe(page, "aircraft card");
   expect(await tiny(page, "body"), "aircraft card").toEqual([]);
 });

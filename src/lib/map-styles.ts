@@ -191,7 +191,7 @@ export type AttributionEntry = {
 /** Returns the proper attribution entries for a given map style. */
 export function getAttributions(
   styleId: string,
-  options?: { showAirspace?: boolean; cartoLost?: boolean },
+  options?: { showAirspace?: boolean; cartoLost?: boolean; showRadar?: boolean },
 ): AttributionEntry[] {
   const base: AttributionEntry[] = [];
   // The backup stands in only for the CARTO maps.
@@ -256,6 +256,11 @@ export function getAttributions(
 
   if (options?.showAirspace) {
     base.push({ label: "OpenAIP", url: "https://www.openaip.net" });
+  }
+
+  // RainViewer's terms ask for a linked credit.
+  if (options?.showRadar) {
+    base.push({ label: "Radar: RainViewer", url: "https://www.rainviewer.com/" });
   }
 
   return base;

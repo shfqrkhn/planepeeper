@@ -127,6 +127,12 @@ start();
 
 export const resetFeedsForTests = start;
 
+/** A lost network is not a broken feed: try the main one first again. */
+export function retryMainNow(): void {
+  failures = 0;
+  retryMainAt = 0;
+}
+
 export function noteInput(): void {
   lastInputAt = Date.now();
 }
@@ -134,6 +140,8 @@ if (typeof window !== "undefined") {
   for (const type of ["pointerdown", "keydown", "wheel"]) {
     window.addEventListener(type, noteInput, { passive: true, capture: true });
   }
+  // Added at load, so it runs before the app asks again.
+  window.addEventListener("online", retryMainNow);
 }
 
 /** A build switch: the backup's terms may not allow every public page. */

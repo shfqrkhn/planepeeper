@@ -80,3 +80,25 @@ test("credits: About names the feeds used, the source and every licence", async 
     expect(text).toContain(notice);
   }
 });
+
+test("credits: nothing on screen names a feature this build lacks", async ({ page }) => {
+  await open(page);
+  await expect(count(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("button", { name: "Changelog", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Shortcuts", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("North up");
+  await expect(page.getByRole("dialog")).not.toContainText("ATC");
+  await page.getByRole("button", { name: "About", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("A place search goes to OpenStreetMap");
+});
+
+test("credits: every packed package shows its licence text", async ({ page }) => {
+  await open(page);
+  const empty = await page.evaluate(() =>
+    (JSON.parse(document.getElementById("licences")!.textContent!).packages as { name: string; text: string }[])
+      .filter((p) => !p.text.trim())
+      .map((p) => p.name),
+  );
+  expect(empty).toEqual([]);
+});

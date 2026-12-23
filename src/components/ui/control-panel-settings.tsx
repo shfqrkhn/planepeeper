@@ -45,9 +45,11 @@ const SHORTCUTS = [
   { key: "⌘K", description: "Open search (anywhere)" },
   { key: "F", description: "First person view" },
   { key: "?", description: "Shortcuts help" },
-  { key: "A", description: "Toggle ATC panel" },
+  ...(process.env.NEXT_PUBLIC_SINGLE === "1"
+    ? []
+    : [{ key: "A", description: "Toggle ATC panel" }]),
   { key: "Esc", description: "Close / Deselect" },
-] as const;
+];
 
 const ORBIT_SPEED_PRESETS = [
   { label: "Slow", value: 0.06 },

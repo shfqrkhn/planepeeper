@@ -13,6 +13,7 @@ type MapAttributionProps = {
   styleId: string;
   showAirspace?: boolean;
   cartoLost?: boolean;
+  showRadar?: boolean;
 };
 
 const SM_BREAKPOINT = 640;
@@ -24,11 +25,13 @@ export function MapAttribution({
   styleId,
   showAirspace,
   cartoLost,
+  showRadar,
 }: MapAttributionProps) {
   const [expanded, setExpanded] = useState(false);
   const attributions = getAttributions(styleId, {
     showAirspace,
     cartoLost,
+    showRadar,
   });
   const containerRef = useRef<HTMLDivElement>(null);
 

@@ -13,7 +13,7 @@ import {
 
 const MAX_STEPS = 3;
 const KEEP_MS = 30_000;
-const TAIL = /^([A-Z0-9]{1,2}-[A-Z0-9]{1,5}|N[1-9]\d{0,4}[A-Z]{0,2})$/;
+const TAIL = /^([A-Z0-9]{1,2}-[A-Z0-9]{1,5}|N[1-9]\d{0,4}[A-Z]{0,2}|JA\d{4}|JA\d{2}[A-Z0-9][A-Z]|HL\d{4})$/;
 
 type Step = () => Promise<{
   flights: FlightState[];

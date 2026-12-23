@@ -13,6 +13,7 @@ import {
   pollIntervalMs,
   rateLimitBackoffMs,
   resetFeedsForTests,
+  retryMainNow,
   setHidePrivate,
 } from "./flight-api-client";
 
@@ -336,5 +337,16 @@ describe("after the whole-branch review", () => {
     } finally {
       Object.defineProperty(AbortSignal, "any", { configurable: true, writable: true, value: any });
     }
+  });
+});
+
+describe("the network coming back", () => {
+  it("tries the main feed at once instead of staying on the backup", async () => {
+    await toBackup();
+    main = () => json(mainBody());
+    retryMainNow();
+    calls = [];
+    await point();
+    assert.ok(calls[0].startsWith(MAIN), calls[0]);
   });
 });

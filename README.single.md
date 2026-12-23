@@ -19,9 +19,12 @@ kewonit, packed into one HTML file for phones. The Aeris author does not run or 
 Node 24.
 
     npm ci --ignore-scripts
+    npx --no-install playwright install chromium webkit   # once, for the browser tests
     npm run build:single      # dist/index.html
     npm run test:e2e          # browser tests on the built file
     npm run release:check     # everything a release needs; writes dist/release.json
+
+`release:check` also needs [osv-scanner](https://github.com/google/osv-scanner) on `PATH`.
 
 `dist/release.json` holds the version, the file's SHA-256 and the packages in it. `AERIS_SOURCE_URL` sets the
 source link the page shows; `AERIS_SINGLE_BACKUP=off` builds without the backup feed.

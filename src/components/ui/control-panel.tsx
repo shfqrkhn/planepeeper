@@ -56,7 +56,10 @@ export const CONTROL_PANEL_TABS = [
   ...MAIN_TABS,
   { id: "settings" as ControlPanelTabId, icon: Settings, label: "Settings" },
   { id: "shortcuts" as ControlPanelTabId, icon: Keyboard, label: "Shortcuts" },
-  { id: "changelog" as ControlPanelTabId, icon: Clock, label: "Changelog" },
+  // The list is upstream's history, which names features this build lacks.
+  ...(process.env.NEXT_PUBLIC_SINGLE === "1"
+    ? []
+    : [{ id: "changelog" as ControlPanelTabId, icon: Clock, label: "Changelog" }]),
   { id: "about" as ControlPanelTabId, icon: Info, label: "About" },
 ];
 

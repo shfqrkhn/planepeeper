@@ -175,6 +175,12 @@ function FlightTrackerInner({
   const [cartoLost, setCartoLost] = useState(false);
   const onCartoLost = useCallback(() => setCartoLost(true), []);
   const [radarFailed, setRadarFailed] = useState(false);
+  // Offline looks the same as a lost map service, so ask again once back online.
+  useEffect(() => {
+    const again = () => setCartoLost(false);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, []);
   const mapLost = cartoLost && isCartoStyle(mapStyle.style);
   const { settings, update } = useSettings();
   const { setTheme } = useTheme();
@@ -947,6 +953,7 @@ function FlightTrackerInner({
                 cartoLost={mapLost}
                 styleId={mapStyle.id}
                 showAirspace={showAirspace}
+                showRadar={settings.showWeatherRadar}
               />
             </div>
           </div>
@@ -959,6 +966,7 @@ function FlightTrackerInner({
               cartoLost={mapLost}
               styleId={mapStyle.id}
               showAirspace={showAirspace}
+              showRadar={settings.showWeatherRadar}
             />
           </div>
         )}

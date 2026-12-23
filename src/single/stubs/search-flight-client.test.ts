@@ -44,3 +44,17 @@ describe("search notice", () => {
     assert.equal(searchNote({ backupEnabled: true }, null), null);
   });
 });
+
+describe("tail numbers written without a hyphen", () => {
+  for (const tail of ["JA801A", "JA8089", "HL7611"]) {
+    it(`asks for ${tail} as a registration`, { timeout: 60_000 }, async () => {
+      const asked: string[] = [];
+      globalThis.fetch = (async (input: string) => {
+        asked.push(String(input));
+        return new Response(JSON.stringify({ aircraft: [], ac: [], now: Date.now() }));
+      }) as typeof fetch;
+      await searchFlightsGlobal(tail);
+      assert.ok(asked.some((url) => url.includes(`registration=${tail}`)), asked.join(" "));
+    });
+  }
+});

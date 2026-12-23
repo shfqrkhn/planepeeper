@@ -87,7 +87,8 @@ export function About() {
         </p>
         <p>
           FreeFlightMap keeps your network address for 7 days. The map and pictures come
-          from other hosts, which see your address too.
+          from other hosts, which see your address too. A place search goes to OpenStreetMap
+          and a flight search to the flight feeds, only when you press search.
         </p>
         <p>
           Free software under the AGPL-3.0: {a(__SOURCE_URL__, "Source code")} ·{" "}
