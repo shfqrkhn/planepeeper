@@ -22,6 +22,7 @@ test("credits: the page says what it is and whose work it shows", async ({ page 
     "https://github.com/kewonit/aeris",
   );
   await expect(page.getByRole("button", { name: /Flight data feed: FreeFlightMap/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "data: FreeFlightMap" })).toHaveAttribute("href", "https://freeflightmap.com");
   await expect(mapCredit(page)).toContainText("Dark map");
   await expect(mapCredit(page)).toContainText("OpenStreetMap");
   await expect(mapCredit(page)).toContainText("CARTO");

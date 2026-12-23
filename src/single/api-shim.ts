@@ -19,32 +19,33 @@ function json(body: unknown, status = 200): Response {
 
 const notHere = () => json({ error: "Not available in this build" }, 404);
 
-type Observation = {
-  raw?: string;
-  category?: string;
-  windDir?: number | string | null;
-  windKt?: number | null;
-  gustKt?: number | null;
-  visibilityMi?: number | null;
-  tempC?: number | null;
-  clouds?: { cover: string; baseFt?: number | null }[];
-};
+type Observation = Record<string, unknown>;
+
+// A field of the wrong kind would crash the airport card, and the map with it.
+const string = (v: unknown) => (typeof v === "string" ? v : undefined);
+const number = (v: unknown) =>
+  typeof v === "number" && Number.isFinite(v) ? v : undefined;
 
 /** The main feed's report, in the shape the airport card reads. */
 function toMetar(o: Observation) {
+  const clouds = Array.isArray(o.clouds) ? (o.clouds as Observation[]) : undefined;
   return {
-    rawOb: o.raw,
-    fltcat: o.category,
-    wdir: o.windDir ?? undefined,
-    wspd: o.windKt ?? undefined,
-    wgst: o.gustKt ?? undefined,
-    visib: o.visibilityMi ?? undefined,
-    temp: o.tempC ?? undefined,
+    rawOb: string(o.raw),
+    fltcat: string(o.category),
+    // "VRB" when the wind has no one direction.
+    wdir: string(o.windDir) ?? number(o.windDir),
+    wspd: number(o.windKt),
+    wgst: number(o.gustKt),
+    visib: string(o.visibilityMi) ?? number(o.visibilityMi),
+    temp: number(o.tempC),
     // The card counts cloud height in hundreds of feet.
-    clouds: o.clouds?.map((c) => ({
-      cover: c.cover,
-      base: c.baseFt == null ? undefined : c.baseFt / 100,
-    })),
+    clouds: clouds?.flatMap((c) => {
+      const cover = string(c?.cover);
+      const feet = number(c?.baseFt);
+      return cover
+        ? [{ cover, base: feet === undefined ? undefined : feet / 100 }]
+        : [];
+    }),
   };
 }
 

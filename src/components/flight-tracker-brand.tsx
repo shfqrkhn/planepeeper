@@ -1,6 +1,7 @@
 "use client";
 
 import { Github, Star } from "lucide-react";
+import { FeedCredit } from "@/components/ui/feed-credit";
 import {
   GITHUB_REPO_URL,
   formatStarCount,
@@ -23,6 +24,7 @@ export function Brand() {
       >
         unofficial build of Aeris
       </a>
+      {process.env.NEXT_PUBLIC_SINGLE === "1" && <FeedCredit compact />}
     </div>
   );
 }

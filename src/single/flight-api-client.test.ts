@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import {
+  fetchFlightByHex,
   fetchFlightsByCallsign,
   fetchFlightsByHex,
   fetchFlightsByPoint,
@@ -289,5 +290,51 @@ describe("old key", () => {
     await point();
     assert.equal(store.has("aeris:flyitaly-key"), false);
     assert.ok(!calls.some((url) => url.includes("flyitaly")));
+  });
+});
+
+describe("after the whole-branch review", () => {
+  it("does not let a spent backup put off the main feed", async () => {
+    main = fail;
+    backup = () => json(backupBody(), 200, quota(10));
+    for (let i = 0; i < 3; i++) {
+      await fetchFlightsByPoint(51.5, -0.1, 1).catch(() => {});
+      mock.timers.tick(30_000);
+    }
+    const held = await fetchFlightsByPoint(51.5, -0.1, 1);
+    assert.equal(held.rateLimited, true);
+    assert.ok(rateLimitBackoffMs() <= 5 * 60_000, String(rateLimitBackoffMs()));
+  });
+
+  it("does not call a failed or refused lookup an unknown aircraft", async () => {
+    main = fail;
+    await assert.rejects(fetchFlightByHex("4ca123"));
+    mock.timers.tick(30_000);
+    main = () => json({}, 429);
+    await assert.rejects(fetchFlightByHex("4ca123"));
+    mock.timers.tick(120_000);
+    main = () => json({}, 404);
+    assert.deepEqual(await fetchFlightByHex("4ca123"), { flight: null });
+  });
+
+  it("holds a tail number while the main feed says wait, and records a refusal", async () => {
+    main = () => json({}, 429, { "retry-after": "120" });
+    assert.equal((await fetchFlightsByRegistration("EI-ABC")).rateLimited, true);
+    assert.equal(getFeedStatus().problem, "busy");
+    mock.timers.tick(30_000);
+    calls = [];
+    assert.equal((await fetchFlightsByRegistration("EI-ABC")).rateLimited, true);
+    assert.deepEqual(calls, []);
+  });
+
+  it("works in a browser without AbortSignal.any", async () => {
+    const any = AbortSignal.any;
+    Object.defineProperty(AbortSignal, "any", { configurable: true, writable: true, value: undefined });
+    try {
+      const result = await fetchFlightsByPoint(51.5, -0.1, 1, new AbortController().signal);
+      assert.equal(result.flights.length, 1);
+    } finally {
+      Object.defineProperty(AbortSignal, "any", { configurable: true, writable: true, value: any });
+    }
   });
 });

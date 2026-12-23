@@ -76,6 +76,7 @@ export function useFlightMonitors(
   // ── Pending FPV resolution ───────────────────────────────────────
 
   const fpvLookupDoneRef = useRef(false);
+  const fpvLookupFailuresRef = useRef(0);
   useEffect(() => {
     const pending = pendingFpvRef.current;
     if (!pending || fpvIcao24) return;
@@ -135,8 +136,11 @@ export function useFlightMonitors(
           }
         })
         .catch(() => {
-          // Flight lookup failed (network error, timeout, or abort) - reset pending state
-          if (pendingFpvRef.current === pending) {
+          // No answer: ask again with the next update, twice at most.
+          if (pendingFpvRef.current !== pending) return;
+          if (++fpvLookupFailuresRef.current < 3) {
+            fpvLookupDoneRef.current = false;
+          } else {
             pendingFpvRef.current = null;
           }
         });

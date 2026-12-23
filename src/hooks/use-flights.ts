@@ -9,6 +9,7 @@ import {
   rateLimitBackoffMs,
 } from "@/lib/flight-api";
 import type { City } from "@/lib/cities";
+import { searchedCentre, type SearchedCentre } from "@/lib/searched-centre";
 
 /** If tab was hidden longer than this, fetch immediately on resume. */
 const VISIBILITY_RESUME_STALE_MS = 15_000;
@@ -50,6 +51,7 @@ export function useFlights(
 
   const lastFetchRef = useRef(0);
   const flightsRef = useRef<FlightState[]>([]);
+  const searchedRef = useRef<SearchedCentre | null>(null);
   const cityIdRef = useRef(city?.id);
   const emptyStreakRef = useRef(0);
   const fpvCenterRef = useRef<{ lng: number; lat: number } | null>(null);
@@ -165,11 +167,14 @@ export function useFlights(
         } else {
           // A searched aircraft stays in the middle of what is asked, or it
           // would soon fly out of the feed's small circle.
-          const searched = target.id.startsWith("trk-")
-            ? flightsRef.current.find((f) => `trk-${f.icao24}` === target.id)
-            : undefined;
-          lat = searched?.latitude ?? target.coordinates[1];
-          lon = searched?.longitude ?? target.coordinates[0];
+          const searched = searchedCentre(
+            target.id,
+            flightsRef.current,
+            searchedRef.current,
+          );
+          searchedRef.current = searched;
+          lat = searched?.lat ?? target.coordinates[1];
+          lon = searched?.lon ?? target.coordinates[0];
           radiusDeg = target.radius;
         }
 

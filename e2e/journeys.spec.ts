@@ -1,6 +1,6 @@
 // The main phone journeys, and what phones do to a page: turn, block storage, go away.
 import { expect, test, type Page } from "@playwright/test";
-import { SUB_PATH, SKY, count, mockFeed, watchErrors } from "./feed";
+import { SUB_PATH, SKY, count, mainReply, mockFeed, watchErrors } from "./feed";
 
 async function open(page: Page) {
   await page.goto(SUB_PATH);
@@ -122,4 +122,28 @@ test("journeys: with storage blocked everything still works", async ({ page }) =
   await select(page, "TST202");
   await expect(page.getByText("N202TS").first()).toBeVisible();
   noErrors();
+});
+
+test("journeys: a shared link the feed could not answer is asked again", async ({ page }) => {
+  test.slow();
+  let lookups = 0;
+  const feeds = await mockFeed(page, {
+    main: (url) => {
+      if (!url.pathname.endsWith("/positions/a00009")) return null;
+      if (++lookups === 1) return { status: 500, body: {} };
+      const aircraft = {
+        ...mainReply([{ hex: "a00009", callsign: "TST909", dlat: 0.01, dlon: 0.01 }], 37.6213, -122.379).aircraft[0],
+      };
+      feeds.sky = [...SKY, { hex: "a00009", callsign: "TST909", dlat: 0.01, dlon: 0.01 }];
+      return { status: 200, body: { updated: new Date().toISOString(), aircraft, credits: [] } };
+    },
+  });
+  await page.goto(SUB_PATH + "?fpv=a00009");
+  await expect.poll(() => lookups, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect(count(page)).toHaveText("4");
+  await expect(page.getByText("That shared aircraft was not found")).toHaveCount(0);
+  expect(page.url()).toContain("fpv=a00009");
+  // The next update asks again, and first person view opens.
+  await expect(page.getByRole("link", { name: /Flight data: FreeFlightMap/ })).toBeVisible({ timeout: 60_000 });
+  expect(page.url()).toContain("fpv=a00009");
 });

@@ -112,6 +112,13 @@ describe("single-file API shim", () => {
     assert.deepEqual(network, []);
   });
 
+  it("weather: drops fields of the wrong kind instead of passing them on", async () => {
+    answers(200, {
+      observation: { raw: {}, category: 1, windKt: "14", tempC: null, clouds: [{ baseFt: 800 }, { cover: "OVC", baseFt: "x" }] },
+    });
+    assert.deepEqual(await (await metar()).json(), [{ clouds: [{ cover: "OVC" }] }]);
+  });
+
   it("answers an unknown route with 404", async () => {
     const response = await fetch("/api/routes?callsign=ZZZ999");
     assert.equal(response.status, 404);

@@ -194,6 +194,8 @@ function FlightTrackerInner({
   }, [isMobile, leftPanel]);
 
   const setActiveCity = useCallback((city: City) => {
+    // Going somewhere else gives up on a shared link still being looked for.
+    pendingFpvRef.current = null;
     setCityOverride(city);
     setSelectedIcao24(null);
     setSelectedAirportIata(null);
@@ -206,6 +208,7 @@ function FlightTrackerInner({
   /** Called when user clicks an airport dot on the map - navigates AND opens the board. */
   const handleAirportDotClick = useCallback(
     (city: City) => {
+      pendingFpvRef.current = null;
       setCityOverride(city);
       setSelectedIcao24(null);
       setFpvIcao24(null);
@@ -329,6 +332,8 @@ function FlightTrackerInner({
   }, [fpvIcao24, displayFlightMap]);
 
   useEffect(() => {
+    // A shared link stays in the address while its aircraft is looked for.
+    if (!fpvIcao24 && pendingFpvRef.current) return;
     syncFpvToUrl(fpvIcao24, activeCity);
   }, [fpvIcao24, activeCity]);
 

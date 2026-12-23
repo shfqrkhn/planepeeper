@@ -40,6 +40,8 @@ export interface FlightApiFetchResult {
   flights: FlightState[];
   rateLimited: boolean;
   source?: string;
+  /** A lookup the feed never answered. */
+  failed?: boolean;
 }
 
 export type CircuitState = "closed" | "open" | "half-open";
@@ -181,7 +183,11 @@ export function pollIntervalMs(): number {
 
 export function rateLimitBackoffMs(): number {
   const until = states[current].blockedUntil ?? 0;
-  return until > Date.now() ? until - Date.now() : 15_000;
+  const wait = until > Date.now() ? until - Date.now() : 15_000;
+  // The backup's wait, hours at worst, must not put off trying the main feed.
+  return current === "avioadsb"
+    ? Math.min(wait, Math.max(retryMainAt - Date.now(), FEEDS[current].paceMs))
+    : wait;
 }
 
 function announce(name: string): void {
@@ -304,16 +310,36 @@ async function get(
   path: string,
   signal?: AbortSignal,
 ): Promise<{ response: Response; data: unknown }> {
-  const response = await fetch(FEEDS[id].base + path, {
-    cache: "no-store",
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)])
-      : AbortSignal.timeout(TIMEOUT_MS),
-  });
-  return { response, data: response.ok ? await response.json() : null };
+  // AbortSignal.any and .timeout are missing on phones a few years old.
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, TIMEOUT_MS);
+  try {
+    const response = await fetch(FEEDS[id].base + path, {
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return { response, data: response.ok ? await response.json() : null };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 
 const waiting = (id: FeedId) => (states[id].blockedUntil ?? 0) > Date.now();
+
+/** A 429: nothing more is asked of this feed until it says. */
+function refused(id: FeedId, response: Response): void {
+  const remaining = headerNumber(response, "x-ratelimit-remaining");
+  const seconds =
+    headerNumber(response, "retry-after") ??
+    headerNumber(response, "x-ratelimit-reset");
+  states[id].blockedUntil =
+    Date.now() + (seconds ? seconds * 1000 : BUSY_WAIT_MS);
+  settle(id, remaining === 0 ? "quota" : "busy");
+}
 
 /** Null while the feed has told us to wait. Throws when it cannot answer. */
 async function ask(
@@ -348,9 +374,7 @@ async function ask(
   state.remaining = remaining ?? state.remaining;
 
   if (response.status === 429) {
-    const seconds = headerNumber(response, "retry-after") ?? reset;
-    state.blockedUntil = Date.now() + (seconds ? seconds * 1000 : BUSY_WAIT_MS);
-    settle(id, remaining === 0 ? "quota" : "busy");
+    refused(id, response);
     return null;
   }
   // The main feed says 404 for an aircraft it has not heard of.
@@ -463,6 +487,8 @@ export async function fetchFlightsByPoint(
 }
 
 const EMPTY: FlightApiFetchResult = { flights: [], rateLimited: false };
+const HELD: FlightApiFetchResult = { flights: [], rateLimited: true };
+const FAILED: FlightApiFetchResult = { ...EMPTY, failed: true };
 const LOOKUP: ParseOptions = { includeGround: true, requireBaroAltitude: false };
 
 async function lookup(
@@ -473,11 +499,10 @@ async function lookup(
   if (id === "avioadsb" && !backupEnabled()) return EMPTY;
   try {
     const result = await ask(id, path, signal, LOOKUP, true);
-    return result
-      ? { ...result, rateLimited: false }
-      : { flights: [], rateLimited: true };
+    return result ? { ...result, rateLimited: false } : HELD;
   } catch {
-    return EMPTY;
+    if (signal?.aborted) throw abortError();
+    return FAILED;
   }
 }
 
@@ -520,13 +545,20 @@ export async function fetchFlightsByRegistration(
 ): Promise<FlightApiFetchResult> {
   const tail = registration.trim().toUpperCase();
   if (!/^[A-Z0-9-]{2,10}$/.test(tail)) return EMPTY;
+  if (waiting("freeflightmap")) return HELD;
   await takeSlot("freeflightmap", signal);
+  if (waiting("freeflightmap")) return HELD;
   try {
-    const { data } = await get(
+    const { response, data } = await get(
       "freeflightmap",
       `/aircraft?registration=${encodeURIComponent(tail)}`,
       signal,
     );
+    if (response.status === 429) {
+      refused("freeflightmap", response);
+      return HELD;
+    }
+    if (!response.ok && response.status !== 404) return FAILED;
     const found = data as { aircraft?: { hex?: unknown }[] | { hex?: unknown } };
     const first = Array.isArray(found?.aircraft)
       ? found.aircraft[0]
@@ -535,7 +567,7 @@ export async function fetchFlightsByRegistration(
     return hex ? fetchFlightsByHex(hex, signal) : EMPTY;
   } catch {
     if (signal?.aborted) throw abortError();
-    return EMPTY;
+    return FAILED;
   }
 }
 
@@ -543,9 +575,15 @@ export async function fetchFlightByHex(
   icao24: string,
   signal?: AbortSignal,
 ): Promise<{ flight: FlightState | null }> {
-  return {
-    flight: (await fetchFlightsByHex(icao24, signal)).flights[0] ?? null,
-  };
+  const { flights, rateLimited, failed } = await fetchFlightsByHex(
+    icao24,
+    signal,
+  );
+  // No answer is not an answer of "unknown".
+  if (!flights.length && (rateLimited || failed)) {
+    throw new Error("The feed did not answer");
+  }
+  return { flight: flights[0] ?? null };
 }
 
 export async function fetchFlightByCallsign(

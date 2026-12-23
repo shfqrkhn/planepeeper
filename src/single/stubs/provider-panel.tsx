@@ -13,12 +13,14 @@ declare const __SOURCE_URL__: string;
 export const FEEDS = {
   freeflightmap: {
     label: "FreeFlightMap",
+    short: "FreeFlightMap",
     url: "https://freeflightmap.com",
     credit: "Flight data: FreeFlightMap (freeflightmap.com)",
     terms: "Free, no key, non-commercial use. Updates every 30 seconds.",
   },
   avioadsb: {
     label: "AvioADSB",
+    short: "AvioADSB (CC BY-NC 4.0)",
     url: "https://avioadsb.org",
     credit: "Flight data: AvioADSB (avioadsb.org), CC BY-NC 4.0",
     terms: "Backup feed: 100 requests a day, one a minute here.",

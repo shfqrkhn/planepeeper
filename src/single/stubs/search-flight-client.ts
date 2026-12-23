@@ -6,6 +6,7 @@ import {
   fetchFlightsByCallsign,
   fetchFlightsByRegistration,
   fetchHexFrom,
+  getHidePrivate,
   type FeedStatus,
   type searchHold,
 } from "@/single/flight-api-client";
@@ -14,7 +15,11 @@ const MAX_STEPS = 3;
 const KEEP_MS = 30_000;
 const TAIL = /^([A-Z0-9]{1,2}-[A-Z0-9]{1,5}|N[1-9]\d{0,4}[A-Z]{0,2})$/;
 
-type Step = () => Promise<{ flights: FlightState[]; rateLimited: boolean }>;
+type Step = () => Promise<{
+  flights: FlightState[];
+  rateLimited: boolean;
+  failed?: boolean;
+}>;
 type Entry = { at: number; found: Promise<FlightState[]> };
 const cache = new Map<string, Entry>();
 
@@ -39,15 +44,15 @@ function plan(q: string): Step[] {
   return names.map(callsign);
 }
 
-async function run(q: string): Promise<FlightState[]> {
-  let held = false;
+async function run(q: string, key: string): Promise<FlightState[]> {
+  let unanswered = false;
   for (const step of plan(q).slice(0, MAX_STEPS)) {
-    const { flights, rateLimited } = await step();
+    const { flights, rateLimited, failed } = await step();
     if (flights.length) return flights;
-    held ||= rateLimited;
+    unanswered ||= rateLimited || Boolean(failed);
   }
-  // A feed that told us to wait has not said there is no such flight.
-  if (held) cache.delete(q);
+  // A feed that did not answer has not said there is no such flight.
+  if (unanswered) cache.delete(key);
   return [];
 }
 
@@ -58,10 +63,12 @@ export function searchFlightsGlobal(
 ): Promise<FlightState[]> {
   const q = query.toUpperCase().replace(/\s+/g, "");
   if (!q) return Promise.resolve([]);
-  const kept = cache.get(q);
+  // Answers from before hiding was turned on would still show hidden aircraft.
+  const key = getHidePrivate() ? `hidden ${q}` : q;
+  const kept = cache.get(key);
   if (kept && Date.now() - kept.at < KEEP_MS) return kept.found;
-  const found = run(q);
-  cache.set(q, { at: Date.now(), found });
+  const found = run(q, key);
+  cache.set(key, { at: Date.now(), found });
   return found;
 }
 

@@ -1,6 +1,39 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { searchNote } from "./search-flight-client";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import { resetFeedsForTests, setHidePrivate } from "../flight-api-client";
+import { clearFlightSearchCache, searchFlightsGlobal, searchNote } from "./search-flight-client";
+
+const realFetch = globalThis.fetch;
+let down = false;
+
+beforeEach(() => {
+  down = false;
+  resetFeedsForTests();
+  clearFlightSearchCache();
+  globalThis.fetch = (async () => {
+    if (down) throw new TypeError("Failed to fetch");
+    const hit = { hex: "4ca201", flight: "EZY2", lat: 51.5, lon: -0.1, alt_baro: 3000, seen_pos: 1, dbFlags: 8 };
+    return new Response(JSON.stringify({ ac: [hit], now: Date.now() }));
+  }) as typeof fetch;
+});
+afterEach(() => {
+  globalThis.fetch = realFetch;
+  setHidePrivate(false);
+});
+
+describe("kept answers", () => {
+  it("are not used after hiding is turned on", { timeout: 60_000 }, async () => {
+    assert.equal((await searchFlightsGlobal("EZY2")).length, 1);
+    setHidePrivate(true);
+    assert.equal((await searchFlightsGlobal("EZY2")).length, 0);
+  });
+  it("do not include a search the feed never answered", { timeout: 60_000 }, async () => {
+    down = true;
+    assert.equal((await searchFlightsGlobal("EZY2")).length, 0);
+    down = false;
+    assert.equal((await searchFlightsGlobal("EZY2")).length, 1);
+  });
+});
 
 describe("search notice", () => {
   it("says what search covers when there is no backup feed", () => {
