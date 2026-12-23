@@ -1,0 +1,77 @@
+import { expect, test, type Page } from "@playwright/test";
+import { SUB_PATH, count, mockFeed, watchErrors } from "./feed";
+import { shippedPackages } from "../tools/single/shipped.mjs";
+
+test.use({ viewport: { width: 360, height: 640 } });
+
+async function open(page: Page, query = "") {
+  await mockFeed(page);
+  await page.goto(SUB_PATH + query);
+}
+
+const mapCredit = (page: Page) => page.getByTestId("map-credit");
+
+test("credits: the page says what it is and whose work it shows", async ({ page }) => {
+  const noErrors = watchErrors(page);
+  await open(page);
+  await expect(count(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveTitle(/^PlanePeeper/);
+  await expect(page.getByRole("heading", { name: "PlanePeeper" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "unofficial build of Aeris" })).toHaveAttribute(
+    "href",
+    "https://github.com/kewonit/aeris",
+  );
+  await expect(page.getByRole("button", { name: /Flight data feed: FreeFlightMap/ })).toBeVisible();
+  await expect(mapCredit(page)).toContainText("Dark map");
+  await expect(mapCredit(page)).toContainText("OpenStreetMap");
+  await expect(mapCredit(page)).toContainText("CARTO");
+  await expect(mapCredit(page)).not.toContainText(/OpenSky|adsb\.fi/);
+  // It folds away by itself.
+  await expect(mapCredit(page)).toBeHidden({ timeout: 9_000 });
+  await expect(page.getByRole("button", { name: "Show map attribution" })).toBeVisible();
+
+  await page.getByRole("button", { name: /Flight data feed/ }).click();
+  const feed = page.getByRole("dialog", { name: "Flight data feed" });
+  await expect(feed).toContainText("Test Network One");
+  await expect(feed).toContainText("Test Network Two");
+  noErrors();
+});
+
+test("credits: first person view keeps both credits", async ({ page }) => {
+  await open(page, "?fpv=a00001");
+  await expect(page.getByRole("link", { name: /Flight data: FreeFlightMap/ })).toBeVisible({ timeout: 25_000 });
+  await expect(mapCredit(page)).toContainText("OpenStreetMap");
+});
+
+test("credits: About names the feeds used, the source and every licence", async ({ page }) => {
+  await open(page);
+  await expect(count(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Map Style" }).click();
+  await expect(page.getByRole("button", { name: "Dark map style" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Satellite|Topo) map style/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "About", exact: true }).click();
+
+  const about = page.getByRole("dialog");
+  await expect(about).toContainText("FreeFlightMap");
+  await expect(about).toContainText("AvioADSB");
+  await expect(about).toContainText("7 days");
+  await expect(about).not.toContainText(/adsb\.lol|adsb\.fi|airplanes\.live|OpenSky/);
+  await expect(about.getByRole("link", { name: "Source code" })).toHaveAttribute("href", /github\.com/);
+  await expect(about.getByRole("link", { name: "Report a problem" })).toHaveAttribute("href", /\/issues$/);
+
+  await about.getByText("Licences", { exact: true }).click();
+  const text = (await about.textContent()) ?? "";
+  const packages = await shippedPackages(process.cwd());
+  expect(packages.filter((p) => !text.includes(`${p.name} ${p.version}`)).map((p) => p.name)).toEqual([]);
+  for (const notice of [
+    "GNU AFFERO GENERAL PUBLIC LICENSE",
+    "Version 2, June 1991",
+    "amvlab/aircraft-models",
+    "wiedehopf/tar1090",
+    "Instrument Sans",
+    "Fragment Mono",
+    "OurAirports",
+  ]) {
+    expect(text).toContain(notice);
+  }
+});

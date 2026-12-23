@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, normalizePath, type Plugin } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { notices } from "./tools/single/notices.mjs";
 
 const path = (p: string) => normalizePath(fileURLToPath(new URL(p, import.meta.url)));
 const bare = (id: string) => normalizePath(id).replace(/\.tsx?$/, "");
@@ -13,6 +14,8 @@ const SWAPS: Record<string, string> = {
   "src/lib/trails/source/readsb-direct-client":
     "src/single/stubs/readsb-direct-client.ts",
   "src/components/ui/provider-panel": "src/single/stubs/provider-panel.tsx",
+  "src/components/ui/about": "src/single/stubs/about.tsx",
+  "src/components/ui/feed-credit": "src/single/stubs/feed-credit.tsx",
   "src/components/ui/atc-panel": "src/single/stubs/atc-panel.tsx",
   "src/components/ui/airport-info-card/atc-frequencies":
     "src/single/stubs/atc-frequencies.tsx",
@@ -72,7 +75,7 @@ export default defineConfig({
   base: "./",
   publicDir: false,
   assetsInclude: ["**/*.glb"],
-  plugins: [swapModules(), react(), viteSingleFile(), textFirst()],
+  plugins: [swapModules(), react(), viteSingleFile(), textFirst(), notices(path("."))],
   define: {
     "process.env.NEXT_PUBLIC_SINGLE": JSON.stringify("1"),
     // "off" builds the page without the backup feed.

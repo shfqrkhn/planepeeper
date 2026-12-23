@@ -3,7 +3,11 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Info } from "lucide-react";
-import { getAttributions, type AttributionEntry } from "@/lib/map-styles";
+import {
+  getAttributions,
+  MAP_STYLES,
+  type AttributionEntry,
+} from "@/lib/map-styles";
 
 type MapAttributionProps = {
   styleId: string;
@@ -11,6 +15,9 @@ type MapAttributionProps = {
 };
 
 const SM_BREAKPOINT = 640;
+// The single-file page shows the credit first, then folds it on small screens.
+const SINGLE = process.env.NEXT_PUBLIC_SINGLE === "1";
+const FOLD_AFTER_MS = 5_000;
 
 export function MapAttribution({ styleId, showAirspace }: MapAttributionProps) {
   const [expanded, setExpanded] = useState(false);
@@ -23,11 +30,17 @@ export function MapAttribution({ styleId, showAirspace }: MapAttributionProps) {
   useEffect(() => {
     const mq = window.matchMedia(`(min-width: ${SM_BREAKPOINT}px)`);
     const sync = () => setExpanded(mq.matches);
-    const raf = window.requestAnimationFrame(sync);
+    const raf = window.requestAnimationFrame(
+      SINGLE ? () => setExpanded(true) : sync,
+    );
+    const fold = SINGLE
+      ? window.setTimeout(() => setExpanded(mq.matches), FOLD_AFTER_MS)
+      : undefined;
 
     mq.addEventListener("change", sync);
     return () => {
       window.cancelAnimationFrame(raf);
+      window.clearTimeout(fold);
       mq.removeEventListener("change", sync);
     };
   }, []);
@@ -55,6 +68,7 @@ export function MapAttribution({ styleId, showAirspace }: MapAttributionProps) {
           <ExpandedAttribution
             key="expanded"
             attributions={attributions}
+            mapName={MAP_STYLES.find((s) => s.id === styleId)?.name}
             onCollapse={toggle}
           />
         ) : (
@@ -84,13 +98,16 @@ function CollapsedAttribution({ onExpand }: { onExpand: () => void }) {
 
 function ExpandedAttribution({
   attributions,
+  mapName,
   onCollapse,
 }: {
   attributions: AttributionEntry[];
+  mapName?: string;
   onCollapse: () => void;
 }) {
   return (
     <motion.div
+      data-testid="map-credit"
       initial={{ opacity: 0, scale: 0.95, y: 4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95, y: 4 }}
@@ -110,7 +127,7 @@ function ExpandedAttribution({
         <span
           className="font-medium text-subtle"
         >
-          ©
+          {SINGLE && mapName ? `${mapName} map ©` : "©"}
         </span>
         {attributions.map((attr, i) => (
           <span key={attr.label} className="inline-flex items-center">
@@ -131,30 +148,34 @@ function ExpandedAttribution({
             )}
           </span>
         ))}
-        <span
-          className="ml-0.5 text-subtle"
-        >
-          ·
-        </span>
-        <a
-          href="https://opensky-network.org/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="transition-colors hover:underline text-subtle"
-        >
-          OpenSky Network
-        </a>
-        <span className="ml-0.5 text-subtle">
-          ·
-        </span>
-        <a
-          href="https://adsb.fi/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="transition-colors hover:underline text-subtle"
-        >
-          adsb.fi
-        </a>
+        {!SINGLE && (
+          <>
+            <span
+              className="ml-0.5 text-subtle"
+            >
+              ·
+            </span>
+            <a
+              href="https://opensky-network.org/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:underline text-subtle"
+            >
+              OpenSky Network
+            </a>
+            <span className="ml-0.5 text-subtle">
+              ·
+            </span>
+            <a
+              href="https://adsb.fi/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:underline text-subtle"
+            >
+              adsb.fi
+            </a>
+          </>
+        )}
       </span>
     </motion.div>
   );

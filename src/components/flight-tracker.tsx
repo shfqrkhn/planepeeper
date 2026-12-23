@@ -44,6 +44,7 @@ import { CameraControls } from "@/components/ui/camera-controls";
 import { MapToggles } from "@/components/ui/map-toggles";
 import { StatusBar } from "@/components/ui/status-bar";
 import { MapAttribution } from "@/components/ui/map-attribution";
+import { FeedCredit } from "@/components/ui/feed-credit";
 import { AtcPlayerBar } from "@/components/ui/atc-panel";
 const AirportInfoCard = dynamic(() =>
   import("@/components/ui/airport-info-card").then(
@@ -890,6 +891,13 @@ function FlightTrackerInner({
                 showAirspace={showAirspace}
               />
             </div>
+          </div>
+        )}
+
+        {fpvIcao24 && process.env.NEXT_PUBLIC_SINGLE === "1" && (
+          <div className="pointer-events-auto absolute top-3 right-3 flex flex-col items-end gap-1">
+            <FeedCredit />
+            <MapAttribution styleId={mapStyle.id} showAirspace={showAirspace} />
           </div>
         )}
 

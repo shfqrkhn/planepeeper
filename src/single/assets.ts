@@ -8,7 +8,7 @@ const models = import.meta.glob<string>("../../public/models/aircraft/*.glb", {
   query: "?inline",
   import: "default",
 });
-const previews = import.meta.glob<string>("../../public/map-previews/*.webp", {
+const previews = import.meta.glob<string>(["../../public/map-previews/*.webp", "!**/satellite.webp", "!**/topo.webp"], {
   eager: true,
   query: "?inline",
   import: "default",

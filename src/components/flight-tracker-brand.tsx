@@ -6,9 +6,24 @@ import {
   formatStarCount,
 } from "@/components/flight-tracker-utils";
 
+declare const __SOURCE_URL__: string;
+// The single-file build links its own source; problems with it belong there.
+const SOURCE_URL =
+  process.env.NEXT_PUBLIC_SINGLE === "1" ? __SOURCE_URL__ : GITHUB_REPO_URL;
+
 export function Brand() {
   return (
-    <h1 className="aeris-wordmark text-muted-foreground">aeris</h1>
+    <div className="flex flex-col">
+      <h1 className="aeris-wordmark text-muted-foreground">PlanePeeper</h1>
+      <a
+        className="text-micro text-subtle underline underline-offset-2"
+        href={GITHUB_REPO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        unofficial build of Aeris
+      </a>
+    </div>
   );
 }
 
@@ -16,7 +31,7 @@ export function Brand() {
 export function GitHubBadge({ stars }: { stars: number | null }) {
   return (
     <a
-      href={GITHUB_REPO_URL}
+      href={SOURCE_URL}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={

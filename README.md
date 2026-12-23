@@ -1,3 +1,5 @@
+> **PlanePeeper** (the single-file build on this branch) is an unofficial build of Aeris. All credit for the app goes to [Aeris](https://github.com/kewonit/aeris) by kewonit.
+
 # Aeris
 
 Real-time 3D flight tracking - altitude-aware, visually stunning.

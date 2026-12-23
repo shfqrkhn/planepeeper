@@ -10,7 +10,7 @@ import {
 
 declare const __SOURCE_URL__: string;
 
-const FEEDS = {
+export const FEEDS = {
   freeflightmap: {
     label: "FreeFlightMap",
     url: "https://freeflightmap.com",
@@ -25,7 +25,7 @@ const FEEDS = {
   },
 };
 
-function useFeedStatus() {
+export function useFeedStatus() {
   const [status, setStatus] = useState(getFeedStatus);
   useEffect(() => {
     const update = () => setStatus(getFeedStatus());

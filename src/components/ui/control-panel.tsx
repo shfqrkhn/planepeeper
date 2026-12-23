@@ -27,9 +27,9 @@ import { StyleContent } from "@/components/ui/control-panel-styles";
 import {
   SettingsContent,
   ShortcutsContent,
-  AboutContent,
   ChangelogContent,
 } from "@/components/ui/control-panel-settings";
+import { About } from "@/components/ui/about";
 
 /** The round buttons that sit on the map. */
 export const MAP_BUTTON_CLASS =
@@ -381,7 +381,7 @@ function PanelDialog({
                 )}
                 {activeTab === "about" && (
                   <TabContent key="about">
-                    <AboutContent />
+                    <About />
                   </TabContent>
                 )}
               </AnimatePresence>

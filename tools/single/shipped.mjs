@@ -26,6 +26,11 @@ export async function shippedPackages(root) {
       },
     ],
   });
+  return packagesFrom(ids);
+}
+
+/** The npm packages the given module paths belong to. */
+export function packagesFrom(ids) {
   const found = new Map();
   for (const id of ids) {
     const path = id.replaceAll("\\", "/").split("?")[0];

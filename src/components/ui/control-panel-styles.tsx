@@ -29,7 +29,7 @@ export function StyleContent({
       </div>
       <div className="border-t border-border px-5 py-3">
         <p className="text-caption text-subtle">
-          Satellite © Esri · Terrain © AWS/Mapzen Terrain Tiles · Base maps ©
+          {process.env.NEXT_PUBLIC_SINGLE !== "1" && "Satellite © Esri · "}Terrain © AWS/Mapzen Terrain Tiles · Base maps ©
           CARTO
         </p>
       </div>

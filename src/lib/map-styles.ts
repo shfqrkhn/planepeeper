@@ -111,7 +111,7 @@ const ESRI_TOPO_STYLE: Record<string, unknown> = {
   layers: [{ id: "esri-topo", type: "raster", source: "esri-topo" }],
 };
 
-export const MAP_STYLES: MapStyle[] = [
+const ALL_MAP_STYLES: MapStyle[] = [
   {
     id: "dark",
     name: "Dark",
@@ -173,6 +173,13 @@ export const MAP_STYLES: MapStyle[] = [
     dark: false,
   },
 ];
+
+// Esri's terms do not clearly cover a public page without a key.
+const ESRI = ["satellite", "topo"];
+export const MAP_STYLES: MapStyle[] =
+  process.env.NEXT_PUBLIC_SINGLE === "1"
+    ? ALL_MAP_STYLES.filter((style) => !ESRI.includes(style.id))
+    : ALL_MAP_STYLES;
 
 export const DEFAULT_STYLE = MAP_STYLES[0];
 
