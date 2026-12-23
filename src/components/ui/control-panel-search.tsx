@@ -155,6 +155,12 @@ export function SearchContent({
   const [globalLoading, setGlobalLoading] = useState(false);
   const flightAbortRef = useRef<AbortController | null>(null);
 
+  // The single-file build asks outside services only when the person presses
+  // search: Nominatim forbids type-ahead, and the feeds count every request.
+  const onSubmitOnly = process.env.NEXT_PUBLIC_SINGLE === "1";
+  const [submitted, setSubmitted] = useState("");
+  const remoteQuery = onSubmitOnly ? submitted : query;
+
   // Auto-focus with a frame delay for dialog mounting, re-focus on mode switch
   useEffect(() => {
     const id = requestAnimationFrame(() => inputRef.current?.focus());
@@ -166,7 +172,7 @@ export function SearchContent({
   useEffect(() => {
     if (mode !== "locations") return;
 
-    const q = query.trim();
+    const q = remoteQuery.trim();
     if (q.length < 2) return;
 
     geoAbortRef.current?.abort();
@@ -189,14 +195,14 @@ export function SearchContent({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, mode]);
+  }, [remoteQuery, mode]);
 
   // ── Debounced global flight search (Flights mode) ──────────────────
 
   useEffect(() => {
     if (mode !== "flights") return;
 
-    const q = query.trim();
+    const q = remoteQuery.trim();
     if (q.length < 2) return;
 
     flightAbortRef.current?.abort();
@@ -219,7 +225,7 @@ export function SearchContent({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, mode]);
+  }, [remoteQuery, mode]);
 
   // ── Local results ──────────────────────────────────────────────────
 
@@ -467,14 +473,21 @@ export function SearchContent({
               setQuery(v);
               setLookupError(null);
               const trimmed = v.trim();
-              if (!trimmed || trimmed.length < 2) {
+              if (onSubmitOnly) setSubmitted("");
+              if (onSubmitOnly || !trimmed || trimmed.length < 2) {
                 setGeoResults([]);
                 setGlobalFlights([]);
                 setGeoLoading(false);
                 setGlobalLoading(false);
               }
             }}
-
+            enterKeyHint={onSubmitOnly ? "search" : undefined}
+            onKeyDown={(event) => {
+              if (!onSubmitOnly || event.key !== "Enter") return;
+              if (query.trim().length < 2 || query === submitted) return;
+              event.preventDefault();
+              setSubmitted(query);
+            }}
             placeholder={
               mode === "locations"
                 ? "Search airports, cities, places…"
@@ -498,6 +511,16 @@ export function SearchContent({
           )}
         </div>
       </div>
+
+      {onSubmitOnly && query.trim().length >= 2 && query !== submitted && (
+        <button
+          type="button"
+          onClick={() => setSubmitted(query)}
+          className="mx-5 mb-3 min-h-10 rounded-lg border border-border text-small text-foreground hover:bg-card"
+        >
+          {mode === "locations" ? "Search places worldwide" : "Search all flights"}
+        </button>
+      )}
 
       {/* ── Error banner ──────────────────────────────────────────── */}
       {lookupError && (

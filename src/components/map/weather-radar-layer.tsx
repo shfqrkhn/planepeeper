@@ -24,6 +24,10 @@ const RAINVIEWER_MAX_ZOOM = 7;
  * can't be parsed into Requests.
  */
 function proxyTileUrl(timestamp: number): string {
+  // The single-file build has no proxy and loads RainViewer itself.
+  if (process.env.NEXT_PUBLIC_SINGLE === "1") {
+    return `https://tilecache.rainviewer.com/v2/radar/${timestamp}/256/{z}/{x}/{y}/2/1_1.png`;
+  }
   const base = typeof window !== "undefined" ? window.location.origin : "";
   return `${base}/api/weather-tiles?ts=${timestamp}&z={z}&x={x}&y={y}`;
 }

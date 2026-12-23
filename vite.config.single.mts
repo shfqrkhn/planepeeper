@@ -12,6 +12,7 @@ const SWAPS: Record<string, string> = {
   "src/lib/airline-logos": "src/single/stubs/airline-logos.ts",
   "src/lib/trails/source/readsb-direct-client":
     "src/single/stubs/readsb-direct-client.ts",
+  "src/components/ui/provider-panel": "src/single/stubs/provider-panel.tsx",
   "src/components/ui/atc-panel": "src/single/stubs/atc-panel.tsx",
   "src/components/ui/airport-info-card/atc-frequencies":
     "src/single/stubs/atc-frequencies.tsx",
