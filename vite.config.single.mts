@@ -35,12 +35,44 @@ function swapModules(): Plugin {
   };
 }
 
+/** The inlined code and styles go after the page's own text, so the loading
+ * line shows while the rest of the file is still arriving. */
+function textFirst(): Plugin {
+  return {
+    name: "aeris-single-text-first",
+    enforce: "post",
+    // After the plugin that inlines everything.
+    generateBundle: { order: "post", handler(_options, bundle) {
+      const page = bundle["index.html"];
+      if (page?.type !== "asset") return;
+      let html = String(page.source);
+      // The code itself mentions "</head>"; the page's own is the last one.
+      const end = html.lastIndexOf("</head>");
+      const moved: string[] = [];
+      // Styles first, so nothing is drawn unstyled. The small one for the
+      // loading line stays in the head.
+      for (const [open, close] of [
+        ["<style rel=", "</style>"],
+        ['<script type="module"', "</script>"],
+      ]) {
+        const from = html.indexOf(open);
+        if (from < 0 || from > end) this.error(`no ${open} in the head`);
+        const to = html.indexOf(close, from) + close.length;
+        moved.push(html.slice(from, to));
+        html = html.slice(0, from) + html.slice(to);
+      }
+      const at = html.lastIndexOf("</body>");
+      page.source = html.slice(0, at) + moved.join("\n") + "\n" + html.slice(at);
+    } },
+  };
+}
+
 export default defineConfig({
   root: path("src/single"),
   base: "./",
   publicDir: false,
   assetsInclude: ["**/*.glb"],
-  plugins: [swapModules(), react(), viteSingleFile()],
+  plugins: [swapModules(), react(), viteSingleFile(), textFirst()],
   define: {
     "process.env.NEXT_PUBLIC_SINGLE": JSON.stringify("1"),
     __SOURCE_URL__: JSON.stringify(

@@ -17,7 +17,8 @@
     "data:check": "tsx tools/aviation-data/check.ts",
     "test:data": "tsx --test \"tools/aviation-data/**/*.test.ts\" \"src/lib/aircraft-registry.test.ts\"",
     "check:shipped": "node tools/single/check-shipped.mjs",
-    "test:e2e": "npm run build:single && playwright test"
+    "test:e2e": "npm run build:single && playwright test",
+    "check:size": "node tools/single/check-size.mjs"
   },
   "dependencies": {
     "@deck.gl/core": "^9.2.11",
