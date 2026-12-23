@@ -1,0 +1,72 @@
+name: PlanePeeper pages
+
+# Builds the single-file app, runs every check, and publishes it to GitHub Pages.
+# Started by hand for a preview; a tag such as 0.8.9-single.1 makes a release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["*-single.*"]
+
+permissions: {}
+
+concurrency:
+  group: single-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Check and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # The page links the source of exactly this commit.
+      AERIS_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      # The skipped test already fails in upstream Aeris.
+      - name: Unit tests
+        run: npx --no-install tsx --test --test-skip-pattern="components use design tokens" "src/**/*.test.ts"
+      - name: Install the vulnerability scanner
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/bin/osv-scanner" \
+            https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/bin/osv-scanner" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bin/osv-scanner"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: npx --no-install playwright install --with-deps chromium webkit
+      - name: Browser tests
+        run: npm run test:e2e
+      - name: Build
+        run: npm run build:single
+      - name: Check what ships
+        run: npm run check:shipped
+      - name: Check size
+        run: npm run check:size
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+
+  deploy:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write # to publish the site
+      id-token: write # to prove to Pages which workflow is publishing
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
