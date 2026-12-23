@@ -1,5 +1,6 @@
 import "./assets";
 import { createRoot } from "react-dom/client";
+import { MotionConfig } from "motion/react";
 import { Toaster } from "sonner";
 import { FlightTracker } from "@/components/flight-tracker";
 import { installApiShim } from "./api-shim";
@@ -11,7 +12,8 @@ import "./single.css";
 installApiShim();
 
 createRoot(document.getElementById("root")!).render(
-  <>
+  // Panels stay still for people who ask their phone for less motion.
+  <MotionConfig reducedMotion="user">
     <FlightTracker airspaceAvailable={false} />
     <Toaster
       position="bottom-center"
@@ -21,5 +23,5 @@ createRoot(document.getElementById("root")!).render(
       style={{ "--toaster-z-index": "70" } as React.CSSProperties}
       toastOptions={{ unstyled: true, className: "w-full" }}
     />
-  </>,
+  </MotionConfig>,
 );

@@ -184,28 +184,32 @@ export function SettingsContent({
           onChange={(v) => update("unitSystem", v)}
         />
 
-        {/* ── Airspace ── */}
-        <SectionHeader title="Airspace" />
+        {(airspaceAvailable || process.env.NEXT_PUBLIC_SINGLE !== "1") && (
+          <>
+            {/* ── Airspace ── */}
+            <SectionHeader title="Airspace" />
 
-        <SettingRow
-          icon={<Shield className="h-4 w-4" />}
-          title="Airspace overlay"
-          description={
-            airspaceAvailable
-              ? "Show classified airspace boundaries (OpenAIP)"
-              : "Unavailable on this deployment until OPENAIP_API_KEY is configured"
-          }
-          checked={showAirspace}
-          onChange={(v) => update("showAirspace", v)}
-          disabled={!airspaceAvailable}
-          badge={airspaceAvailable ? undefined : "SETUP"}
-        />
+            <SettingRow
+              icon={<Shield className="h-4 w-4" />}
+              title="Airspace overlay"
+              description={
+                airspaceAvailable
+                  ? "Show classified airspace boundaries (OpenAIP)"
+                  : "Unavailable on this deployment until OPENAIP_API_KEY is configured"
+              }
+              checked={showAirspace}
+              onChange={(v) => update("showAirspace", v)}
+              disabled={!airspaceAvailable}
+              badge={airspaceAvailable ? undefined : "SETUP"}
+            />
 
-        {showAirspace && (
-          <AirspaceOpacitySlider
-            value={settings.airspaceOpacity}
-            onChange={(v) => update("airspaceOpacity", v)}
-          />
+            {showAirspace && (
+              <AirspaceOpacitySlider
+                value={settings.airspaceOpacity}
+                onChange={(v) => update("airspaceOpacity", v)}
+              />
+            )}
+          </>
         )}
 
         {/* ── Weather ── */}
@@ -255,7 +259,7 @@ export function SettingsContent({
           <button
             type="button"
             onClick={reset}
-            className="inline-flex h-8 items-center justify-center rounded-md px-3 text-label text-muted-foreground ring-1 ring-border transition-colors hover:bg-card hover:text-foreground"
+            className="inline-flex h-10 items-center justify-center rounded-md px-3 text-label text-muted-foreground ring-1 ring-border transition-colors hover:bg-card hover:text-foreground"
           >
             Reset to defaults
           </button>
@@ -628,7 +632,7 @@ function SegmentRow<T extends string | number>({
               role="radio"
               aria-checked={isActive}
               onClick={() => onChange(opt.value)}
-              className={`relative rounded-sm px-2 py-1 text-caption font-medium transition-colors ${
+              className={`relative min-h-10 min-w-10 rounded-sm px-2 text-caption font-medium transition-colors ${
                 isActive
                   ? "text-foreground"
                   : "text-subtle hover:text-muted-foreground"

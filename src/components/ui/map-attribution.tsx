@@ -45,10 +45,11 @@ export function MapAttribution({ styleId, showAirspace }: MapAttributionProps) {
     };
   }, []);
 
-  // Close on outside click for small screens
+  // Close on outside click for small screens. On the click, not the press: folding
+  // moves the credit, and a press would fold it onto the button being tapped.
   useEffect(() => {
     if (!expanded) return;
-    function handlePointerDown(e: PointerEvent) {
+    function handleClick(e: MouseEvent) {
       if (
         window.innerWidth >= SM_BREAKPOINT ||
         !containerRef.current ||
@@ -57,12 +58,16 @@ export function MapAttribution({ styleId, showAirspace }: MapAttributionProps) {
         return;
       setExpanded(false);
     }
-    document.addEventListener("pointerdown", handlePointerDown);
-    return () => document.removeEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("click", handleClick);
+    return () => document.removeEventListener("click", handleClick);
   }, [expanded]);
 
   return (
-    <div ref={containerRef} className="flex items-end justify-end">
+    <div
+      ref={containerRef}
+      // On a phone the open credit sits above the status bar, not over it.
+      className={`pointer-events-auto flex items-end justify-end ${SINGLE && expanded ? "max-sm:mb-28" : ""}`}
+    >
       <AnimatePresence mode="wait">
         {expanded ? (
           <ExpandedAttribution

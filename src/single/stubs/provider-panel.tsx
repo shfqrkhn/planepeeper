@@ -121,8 +121,8 @@ function FeedPanel({ onClose }: { onClose: () => void }) {
           is in use.
         </p>
 
-        <p className="text-label text-subtle">
-          <a className={link} href={feed.url} target="_blank" rel="noreferrer">
+        <div className="text-label text-subtle">
+          <a className={`${link} flex min-h-10 items-center`} href={feed.url} target="_blank" rel="noreferrer">
             {feed.credit}
           </a>
           {status.feed === "freeflightmap" &&
@@ -132,11 +132,10 @@ function FeedPanel({ onClose }: { onClose: () => void }) {
                 {c.terms && ` (${c.terms})`}
               </span>
             ))}
-          <br />
-          <a className={link} href={__SOURCE_URL__} target="_blank" rel="noreferrer">
+          <a className={`${link} flex min-h-10 items-center`} href={__SOURCE_URL__} target="_blank" rel="noreferrer">
             Source code (AGPL-3.0)
           </a>
-        </p>
+        </div>
       </div>
     </div>
   );

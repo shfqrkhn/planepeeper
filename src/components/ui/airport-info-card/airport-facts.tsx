@@ -95,7 +95,7 @@ function TrafficFact({
           onClick={onSelect}
           disabled={count === 0}
           aria-pressed={active}
-          className={`text-value underline-offset-4 transition-colors hover:underline disabled:no-underline disabled:text-subtle ${tone} ${active ? "underline" : ""}`}
+          className={`-mx-4 -my-2 px-4 py-2 text-value underline-offset-4 transition-colors hover:underline disabled:no-underline disabled:text-subtle ${tone} ${active ? "underline" : ""}`}
         >
           {count}
         </button>

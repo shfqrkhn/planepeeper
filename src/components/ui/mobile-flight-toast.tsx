@@ -400,7 +400,7 @@ export function MobileFlightToast({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors active:bg-accent"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors active:bg-accent"
               aria-label="Close aircraft details"
             >
               <X className="h-3.5 w-3.5" />

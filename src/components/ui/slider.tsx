@@ -8,16 +8,19 @@ type SliderProps = React.ComponentPropsWithoutRef<typeof SliderPrimitive.Root>;
 const Slider = React.forwardRef<
   React.ComponentRef<typeof SliderPrimitive.Root>,
   SliderProps
->(({ className = "", ...props }, ref) => (
+>(({ className = "", "aria-label": label, ...props }, ref) => (
+  // The name belongs on the thumb, which is what a screen reader reaches.
   <SliderPrimitive.Root
     ref={ref}
-    className={`relative flex w-full touch-none select-none items-center ${className}`}
+    className={`relative flex h-10 w-full touch-none select-none items-center ${className}`}
     {...props}
   >
     <SliderPrimitive.Track className="relative h-1 w-full grow overflow-hidden rounded-full bg-border">
       <SliderPrimitive.Range className="absolute h-full bg-tint" />
     </SliderPrimitive.Track>
-    <SliderPrimitive.Thumb className="block size-4 rounded-full bg-white shadow-lift ring-1 ring-border" />
+    <SliderPrimitive.Thumb
+      aria-label={label}
+      className="block size-4 rounded-full bg-white shadow-lift ring-1 ring-border" />
   </SliderPrimitive.Root>
 ));
 Slider.displayName = "Slider";

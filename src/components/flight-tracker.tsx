@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/aeris-left-sidebar";
 import { AltitudeLegend } from "@/components/ui/altitude-legend";
 import { CameraControls } from "@/components/ui/camera-controls";
+import { MapControlsFold, useSmallScreen } from "@/components/ui/map-controls-fold";
 import { MapToggles } from "@/components/ui/map-toggles";
 import { StatusBar } from "@/components/ui/status-bar";
 import { MapAttribution } from "@/components/ui/map-attribution";
@@ -173,6 +174,7 @@ function FlightTrackerInner({
   const { settings, update } = useSettings();
   const { setTheme } = useTheme();
   const isMobile = useIsMobile();
+  const smallScreen = useSmallScreen();
   const showAirspace = airspaceAvailable && settings.showAirspace;
 
   // Sync document theme with current map style (dark/light)
@@ -818,7 +820,7 @@ function FlightTrackerInner({
         </MapView>
       </div>
 
-      <div className="pointer-events-none absolute inset-0 z-10">
+      <div className="pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] left-[env(safe-area-inset-left,0px)] right-[env(safe-area-inset-right,0px)] top-[env(safe-area-inset-top,0px)] z-10">
         {!fpvIcao24 && (
           <div
             className="aeris-left-chrome pointer-events-auto absolute left-3 top-3 flex items-center gap-3 sm:left-4 sm:top-4"
@@ -867,13 +869,15 @@ function FlightTrackerInner({
 
         {!fpvIcao24 && (
           <div
-            className="aeris-left-chrome has-[[role=dialog]]:z-20 pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] left-3 mb-3 flex flex-col items-start gap-2 sm:bottom-4 sm:left-4 sm:mb-0"
+            className="aeris-left-chrome has-[[role=dialog]]:z-20 pointer-events-none absolute bottom-0 left-3 mb-3 flex flex-col items-start gap-2 sm:bottom-4 sm:left-4 sm:mb-0"
             data-panel-open={desktopLeftPanelOpen}
           >
-            <div className="pointer-events-auto">
-              <MapToggles />
-            </div>
-            <div className="pointer-events-auto">
+            {!smallScreen && (
+              <div className="pointer-events-auto">
+                <MapToggles />
+              </div>
+            )}
+            <div>
               <StatusBar
                 flightCount={flights.length}
                 cityName={activeCity.name}
@@ -910,14 +914,21 @@ function FlightTrackerInner({
         )}
 
         {!fpvIcao24 && (
-          <div className="pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] right-3 mb-3 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4 sm:mb-0">
-            <div className="pointer-events-auto">
-              <CameraControls />
-            </div>
-            <div className="pointer-events-auto">
-              <AltitudeLegend />
-            </div>
-            <div className="pointer-events-auto">
+          <div className="pointer-events-none absolute bottom-0 right-3 mb-3 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4 sm:mb-0">
+            <MapControlsFold small={smallScreen}>
+              {smallScreen && (
+                <div className="pointer-events-auto">
+                  <MapToggles />
+                </div>
+              )}
+              <div className="pointer-events-auto">
+                <CameraControls />
+              </div>
+              <div className="pointer-events-auto">
+                <AltitudeLegend />
+              </div>
+            </MapControlsFold>
+            <div>
               <MapAttribution
                 styleId={mapStyle.id}
                 showAirspace={showAirspace}

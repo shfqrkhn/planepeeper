@@ -97,6 +97,7 @@ function ControlButton({
 function Divider() {
   return (
     <div
+      data-divider
       className="mx-auto h-px w-4 bg-card"
     />
   );
@@ -258,6 +259,7 @@ export function CameraControls() {
         </ControlButton>
 
         <div
+          data-divider
           className="mx-auto my-0.5 h-px w-6 bg-border"
         />
 
@@ -280,6 +282,7 @@ export function CameraControls() {
         </ControlButton>
 
         <div
+          data-divider
           className="mx-auto my-0.5 h-px w-6 bg-border"
         />
 
@@ -300,6 +303,7 @@ export function CameraControls() {
         </ControlButton>
 
         <div
+          data-divider
           className="mx-auto my-0.5 h-px w-6 bg-border"
         />
 

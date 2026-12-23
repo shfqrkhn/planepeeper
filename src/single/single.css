@@ -4,11 +4,20 @@ body {
 }
 
 /* Thumb-sized controls on phones. */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) {
   button[aria-label],
   a[aria-label],
   .aeris-left-chrome button {
     min-width: 40px;
     min-height: 40px;
   }
+}
+
+/* The folded map controls: the camera buttons in two columns, to fit a phone on its side. */
+.aeris-map-controls [role="toolbar"] {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+}
+.aeris-map-controls [data-divider] {
+  display: none;
 }

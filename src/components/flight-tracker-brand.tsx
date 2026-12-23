@@ -16,7 +16,7 @@ export function Brand() {
     <div className="flex flex-col">
       <h1 className="aeris-wordmark text-muted-foreground">PlanePeeper</h1>
       <a
-        className="text-micro text-subtle underline underline-offset-2"
+        className="-my-[13px] py-[13px] text-micro text-subtle underline underline-offset-2"
         href={GITHUB_REPO_URL}
         target="_blank"
         rel="noopener noreferrer"

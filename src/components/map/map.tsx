@@ -26,6 +26,7 @@ import {
   type TerrainProfile,
 } from "@/lib/map-styles";
 import { addBuildings3DLayer } from "./buildings-3d-layer";
+import { quietWithoutStyle } from "./lost-map";
 
 // Increase parallel tile requests for faster DEM + base tile loading.
 // Default is 6; 16 allows terrain tiles to saturate HTTP/2 connections.
@@ -117,6 +118,7 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
       pixelRatio: 1, // render at 1x regardless of display DPI - significant GPU savings on HiDPI
       fadeDuration: 0, // disable tile/symbol fade animations - fewer intermediate render frames
     });
+    quietWithoutStyle(map);
     appliedStyleRef.current = mapStyle;
 
     map.on("load", () => setIsLoaded(true));

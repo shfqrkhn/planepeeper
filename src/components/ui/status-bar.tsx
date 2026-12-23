@@ -116,7 +116,7 @@ export function StatusBar({
 
   const isAtcPlaying = atc.status === "playing";
   return (
-    <div className="relative flex flex-col items-start gap-2">
+    <div className="relative flex flex-col items-start gap-2 [&_*]:pointer-events-auto">
       <FeedNotice
         rateLimited={rateLimited}
         retryIn={retryIn}
@@ -125,7 +125,7 @@ export function StatusBar({
         onRandomAirport={onRandomAirport}
       />
 
-      <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:items-center">
+      <div className="pointer-events-none! flex flex-col-reverse items-start gap-2 sm:flex-row sm:items-center">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}

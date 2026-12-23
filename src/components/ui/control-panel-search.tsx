@@ -93,7 +93,7 @@ function SegmentedControl({
           <button
             key={opt.value}
             onClick={() => onChange(opt.value)}
-            className={`relative z-10 flex flex-1 items-center justify-center gap-2 rounded-md py-2 text-small font-medium transition-colors duration-200 ${
+            className={`relative z-10 flex flex-1 items-center justify-center gap-2 rounded-md min-h-10 text-small font-medium transition-colors duration-200 ${
               active
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -783,15 +783,6 @@ export function SearchContent({
           </>
         )}
 
-        {/* ── SR-only result count ──────────────────────────────── */}
-        <div className="sr-only" aria-live="polite" role="status">
-          {query
-            ? `${totalResults} result${totalResults !== 1 ? "s" : ""} found`
-            : mode === "locations"
-              ? "Search 9,000+ airports and places worldwide"
-              : "Search live flights globally by callsign or hex"}
-        </div>
-
         {/* ── Footer hint ───────────────────────────────────────── */}
         {!query && (
           <div className="flex items-center justify-center py-8">
@@ -803,6 +794,15 @@ export function SearchContent({
           </div>
         )}
       </Command.List>
+
+      {/* ── SR-only result count ──────────────────────────────── */}
+      <div className="sr-only" aria-live="polite" role="status">
+        {query
+          ? `${totalResults} result${totalResults !== 1 ? "s" : ""} found`
+          : mode === "locations"
+            ? "Search 9,000+ airports and places worldwide"
+            : "Search live flights globally by callsign or hex"}
+      </div>
     </Command>
   );
 }
