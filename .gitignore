@@ -69,3 +69,6 @@ scripts/heap-analysis/
 .vscode/
 .idea/
 
+
+# single-file build output
+/dist

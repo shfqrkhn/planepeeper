@@ -173,11 +173,12 @@ async function request(
   const refused = () => new Error(`${feed.label} refused the key`);
 
   const waiting = () => (states[id].blockedUntil ?? 0) > Date.now();
-  if (states[id].problem === "key") throw refused();
+  const rejected = () => states[id].problem === "key";
+  if (rejected()) throw refused();
   if (waiting()) return null;
   await takeSlot(id, signal);
   // The request ahead of this one may have been refused while it waited.
-  if (states[id].problem === "key") throw refused();
+  if (rejected()) throw refused();
   if (waiting()) return null;
 
   const state = states[id];

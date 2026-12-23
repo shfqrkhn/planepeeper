@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
+    "build:single": "vite build --config vite.config.single.mts",
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test \"src/**/*.test.ts\"",
@@ -46,16 +47,21 @@
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource/fragment-mono": "^5.3.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
     "fflate": "^0.7.4",
     "pngjs": "^7.0.0",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

@@ -97,6 +97,10 @@ export function resolveModelFileKey(
 
 export function modelUrl(key: AircraftModelKey): string {
   const file = resolveModelFileKey(key);
+  // The single-file build carries its models inline.
+  const inline = (globalThis as { __AERIS_MODELS__?: Record<string, string> })
+    .__AERIS_MODELS__?.[file];
+  if (inline) return inline;
   const version = MODEL_CDN_VERSIONS[file] ?? 1;
   return `https://res.cloudinary.com/${CLOUDINARY_CLOUD}/raw/upload/v${version}/${CLOUDINARY_FOLDER}/${file}.glb`;
 }
