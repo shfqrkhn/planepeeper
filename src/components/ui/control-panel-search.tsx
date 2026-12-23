@@ -371,7 +371,13 @@ export function SearchContent({
       <Command.Item
         key={flight.icao24}
         value={`flight:${flight.icao24}:${cs}:${isGlobal ? "global" : "local"}`}
-        keywords={[flight.icao24, cs, flight.registrationCountry ?? ""]}
+        // A search answer stays listed though its callsign is spelled another way.
+        keywords={[
+          flight.icao24,
+          cs,
+          flight.registrationCountry ?? "",
+          isGlobal ? query : "",
+        ]}
         onSelect={() => void openFlight(flight.icao24)}
         className="search-item"
       >
@@ -485,6 +491,8 @@ export function SearchContent({
             enterKeyHint={onSubmitOnly ? "search" : undefined}
             onKeyDown={(event) => {
               if (!onSubmitOnly || event.key !== "Enter") return;
+              // Enter opens an aircraft already on screen and asks nobody.
+              if (localFlightMatches.length > 0) return;
               if (query.trim().length < 2 || query === submitted) return;
               event.preventDefault();
               setSubmitted(query);

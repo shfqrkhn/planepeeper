@@ -4,6 +4,7 @@ import { ShieldAlert } from "lucide-react";
 import type { FeedNoticeProps } from "../../components/ui/feed-notice";
 import { searchHold } from "../flight-api-client";
 import { useFeedStatus } from "./provider-panel";
+import { searchNote } from "./search-flight-client";
 
 export type { FeedNoticeProps };
 
@@ -16,6 +17,7 @@ export function FeedNotice({
   rateLimited,
   retryIn,
   empty,
+  linkMissing,
   onRandomAirport,
 }: FeedNoticeProps) {
   const { feed, problem, blockedUntil } = useFeedStatus();
@@ -26,8 +28,10 @@ export function FeedNotice({
         ? `Feed busy, trying again${retryIn > 0 ? ` in ${retryIn}s` : ""}`
         : problem === "down"
           ? "Feed not answering"
-          : empty
-            ? `No aircraft heard within ${feed === "avioadsb" ? 100 : 25} nm`
+          : linkMissing
+            ? "That shared aircraft was not found"
+            : empty
+              ? `No aircraft heard within ${feed === "avioadsb" ? 100 : 25} nm`
             : null;
   if (!text) return null;
 
@@ -38,7 +42,7 @@ export function FeedNotice({
     >
       <ShieldAlert className="size-3.5 shrink-0" aria-hidden="true" />
       {text}
-      {empty && !problem && !rateLimited && (
+      {empty && !linkMissing && !problem && !rateLimited && (
         <button
           type="button"
           onClick={onRandomAirport}
@@ -58,14 +62,12 @@ export function FlightCount({ value }: { value: number }) {
 }
 
 export function SearchNotice() {
-  useFeedStatus();
-  const hold = searchHold();
-  if (!hold) return null;
+  const status = useFeedStatus();
+  const text = searchNote(status, searchHold());
+  if (!text) return null;
   return (
     <p className="mx-5 mb-3 text-small text-warning" role="status">
-      {hold.spent
-        ? `Today's flight-number searches are used up. More in ${hoursUntil(hold.until)}.`
-        : "Flight-number search is busy. Try again shortly."}
+      {text}
     </p>
   );
 }

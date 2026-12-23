@@ -72,6 +72,7 @@ import type { FlightState } from "@/lib/opensky";
 import type { FpvDrawnPosition } from "@/components/map/flight-layer-constants";
 
 import { fetchFlightByHex, fetchFlightByCallsign } from "@/lib/flight-api";
+import { searchFlightsGlobal } from "@/lib/search-flight-client";
 import { expandFlightQuery, flightQueryMatches } from "@/lib/airlines";
 import { findNearestAirport, airportToCity } from "@/lib/airports";
 import {
@@ -337,7 +338,15 @@ function FlightTrackerInner({
     [fpvIcao24, isMobile],
   );
 
+  const [linkMissing, setLinkMissing] = useState(false);
+  const reportLinkMissing = useCallback(() => {
+    setLinkMissing(true);
+    setTimeout(() => setLinkMissing(false), 15_000);
+  }, []);
+
   const { repoStars } = useFlightMonitors({
+    areaEmpty: empty,
+    onLinkMissing: reportLinkMissing,
     pendingFpvRef,
     fpvIcao24,
     fpvFlight,
@@ -614,6 +623,15 @@ function FlightTrackerInner({
           variants.unshift(compactQuery.toUpperCase());
         }
 
+        // The single build asks once through the search, which keeps its
+        // answer and counts its requests.
+        if (process.env.NEXT_PUBLIC_SINGLE === "1") {
+          const [first] = await searchFlightsGlobal(rawQuery, controller.signal);
+          if (controller.signal.aborted || !first) return false;
+          result = { flight: first };
+          variants.length = 0;
+        }
+
         for (const variant of variants) {
           if (controller.signal.aborted) break;
           const vCompact = variant.toLowerCase();
@@ -628,7 +646,11 @@ function FlightTrackerInner({
         }
 
         // Phase 2: A 6-char hex query may also be a callsign.
-        if (!result.flight && !controller.signal.aborted) {
+        if (
+          process.env.NEXT_PUBLIC_SINGLE !== "1" &&
+          !result.flight &&
+          !controller.signal.aborted
+        ) {
           const isHex = /^[0-9a-f]{6}$/i.test(compactQuery);
           if (isHex) {
             // Variants already tried hex; try raw callsign as last resort
@@ -853,6 +875,7 @@ function FlightTrackerInner({
                 rateLimited={rateLimited}
                 retryIn={retryIn}
                 empty={empty}
+              linkMissing={linkMissing}
                 onNorthUp={handleNorthUp}
                 onResetView={handleResetView}
                 onRandomAirport={handleRandomAirport}

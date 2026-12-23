@@ -35,6 +35,10 @@ export interface UseFlightMonitorsOptions {
   setFpvSeedCenter: (v: { lng: number; lat: number } | null) => void;
   /** Ends FPV: after a landing, or when the feed has lost the aircraft. */
   endFpv: (how: "landed" | "lost") => void;
+  /** The area answered and holds no aircraft. */
+  areaEmpty?: boolean;
+  /** The aircraft of a shared link could not be found. */
+  onLinkMissing?: () => void;
 }
 
 export interface UseFlightMonitorsResult {
@@ -63,6 +67,8 @@ export function useFlightMonitors(
     setCityOverride,
     setFpvSeedCenter,
     endFpv,
+    areaEmpty,
+    onLinkMissing,
   } = opts;
 
   const [repoStars, setRepoStars] = useState<number | null>(null);
@@ -92,7 +98,10 @@ export function useFlightMonitors(
       return;
     }
 
-    if (!fpvLookupDoneRef.current && displayFlights.length > 0) {
+    if (
+      !fpvLookupDoneRef.current &&
+      (displayFlights.length > 0 || areaEmpty)
+    ) {
       fpvLookupDoneRef.current = true;
       const controller = new AbortController();
       fetchFlightByHex(pending, controller.signal)
@@ -120,6 +129,8 @@ export function useFlightMonitors(
             syncFpvToUrl(null, activeCity);
             if (result.flight) {
               setSelectedIcao24(result.flight.icao24);
+            } else {
+              onLinkMissing?.();
             }
           }
         })
@@ -129,7 +140,6 @@ export function useFlightMonitors(
             pendingFpvRef.current = null;
           }
         });
-      return () => controller.abort();
     }
   }, [
     displayFlights,
@@ -141,6 +151,8 @@ export function useFlightMonitors(
     setFollowIcao24,
     setCityOverride,
     setFpvSeedCenter,
+    areaEmpty,
+    onLinkMissing,
   ]);
 
   // ── FPV landing and miss counting ────────────────────────────────

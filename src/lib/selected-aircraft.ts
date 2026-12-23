@@ -19,8 +19,12 @@ type SourceLoaders = {
 };
 
 const defaultLoaders: SourceLoaders = {
+  // The single build's feeds answer one aircraft with what the area already
+  // gave, so a selection asks nothing.
   fetchFresh: async (icao24, signal) =>
-    (await fetchFlightByHex(icao24, signal)).flight,
+    process.env.NEXT_PUBLIC_SINGLE === "1"
+      ? null
+      : (await fetchFlightByHex(icao24, signal)).flight,
   lookupRegistry: lookupAircraftRegistry,
 };
 

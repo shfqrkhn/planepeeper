@@ -487,9 +487,21 @@ export async function fetchFlightsByHex(
 ): Promise<FlightApiFetchResult> {
   const hex = icao24.trim().toLowerCase();
   if (!/^[0-9a-f]{6}$/.test(hex)) return EMPTY;
-  return current === "freeflightmap"
-    ? lookup("freeflightmap", `/positions/${hex}`, signal)
-    : lookup("avioadsb", `/hex/${hex}`, signal);
+  return fetchHexFrom(current, hex, signal);
+}
+
+/** One aircraft by its address, from the feed named. */
+export function fetchHexFrom(
+  feed: FeedId,
+  icao24: string,
+  signal?: AbortSignal,
+): Promise<FlightApiFetchResult> {
+  const hex = icao24.trim().toLowerCase();
+  return lookup(
+    feed,
+    feed === "freeflightmap" ? `/positions/${hex}` : `/hex/${hex}`,
+    signal,
+  );
 }
 
 export async function fetchFlightsByCallsign(

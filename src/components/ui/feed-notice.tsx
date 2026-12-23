@@ -8,6 +8,8 @@ export type FeedNoticeProps = {
   retryIn: number;
   /** The feed answered with no aircraft. */
   empty: boolean;
+  /** A shared link's aircraft was not found. */
+  linkMissing?: boolean;
   onRandomAirport?: () => void;
 };
 
