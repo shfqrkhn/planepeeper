@@ -2,3 +2,13 @@ body {
   --font-instrument: "Instrument Sans Variable";
   --font-fragment: "Fragment Mono";
 }
+
+/* Thumb-sized controls on phones. */
+@media (max-width: 640px) {
+  button[aria-label],
+  a[aria-label],
+  .aeris-left-chrome button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}

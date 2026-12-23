@@ -6,6 +6,7 @@ import { MapboxOverlay } from "@deck.gl/mapbox";
 import { IconLayer } from "@deck.gl/layers";
 import { useMap } from "./map";
 import type { FlightState } from "@/lib/opensky";
+import { pollIntervalMs } from "@/lib/flight-api";
 import type { TrailTrack } from "@/lib/trails/types";
 import {
   type Layer,
@@ -308,8 +309,9 @@ export function FlightLayers({
 
     // If data is stale (tab was hidden 15s+), snap directly to new
     // positions instead of slowly interpolating from outdated ones.
-    const isStale =
-      dataTimestampRef.current > 0 && elapsed > FLIGHT_RENDER_STALE_MS;
+    // A feed polled more slowly than that is not stale between two polls.
+    const staleMs = Math.max(FLIGHT_RENDER_STALE_MS, pollIntervalMs() * 1.5);
+    const isStale = dataTimestampRef.current > 0 && elapsed > staleMs;
 
     if (isStale) {
       const snap = new Map<string, Snapshot>();
