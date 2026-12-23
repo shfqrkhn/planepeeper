@@ -20,14 +20,19 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.error) {
+      const no3d = /webgl/i.test(this.state.error.message);
       return (
         <div
           role="alert"
-          className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background text-foreground"
+          className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-background px-6 text-foreground"
         >
-          <p className="text-value font-medium">Something went wrong</p>
+          <p className="text-center text-value font-medium">
+            {no3d ? "This browser can't show 3D maps" : "Something went wrong"}
+          </p>
           <p className="max-w-md text-center text-small text-muted-foreground">
-            {this.state.error.message}
+            {no3d
+              ? "Close other apps and tabs, then try again. If it stays, turn on hardware acceleration or use an up-to-date browser."
+              : this.state.error.message}
           </p>
           <button
             onClick={() => this.setState({ error: null })}

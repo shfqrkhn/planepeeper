@@ -14,6 +14,7 @@ import dynamic from "next/dynamic";
 import { useTheme } from "@wrksz/themes/client";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { Map as MapView, type MapRef } from "@/components/map/map";
+import { useGraphicsRestart } from "@/components/map/use-graphics-restart";
 import { CameraController } from "@/components/map/camera-controller";
 import {
   CLOSED_MAP_PANEL_CAMERA_STATE,
@@ -168,6 +169,7 @@ function FlightTrackerInner({
 
   const activeCity = cityOverride ?? hydratedCity;
   const mapStyle = styleOverride ?? hydratedStyle;
+  const graphics = useGraphicsRestart(mapRef, activeCity.id);
   const { settings, update } = useSettings();
   const { setTheme } = useTheme();
   const isMobile = useIsMobile();
@@ -757,7 +759,12 @@ function FlightTrackerInner({
         data-panel-open={desktopLeftPanelOpen}
       >
         <MapView
+          key={graphics.epoch}
           ref={mapRef}
+          center={graphics.view?.center}
+          zoom={graphics.view?.zoom}
+          pitch={graphics.view?.pitch}
+          bearing={graphics.view?.bearing}
           mapStyle={mapStyle.style}
           terrainProfile={mapStyle.terrainProfile}
           isDark={mapStyle.dark}
@@ -765,6 +772,7 @@ function FlightTrackerInner({
         >
           <CameraController
             city={activeCity}
+            shownCityId={graphics.view?.cityId}
             followFlight={followFlight}
             fpvIcao24={fpvIcao24}
             fpvFlight={fpvFlight}
@@ -859,7 +867,7 @@ function FlightTrackerInner({
 
         {!fpvIcao24 && (
           <div
-            className="aeris-left-chrome pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] left-3 mb-3 flex flex-col items-start gap-2 sm:bottom-4 sm:left-4 sm:mb-0"
+            className="aeris-left-chrome has-[[role=dialog]]:z-20 pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] left-3 mb-3 flex flex-col items-start gap-2 sm:bottom-4 sm:left-4 sm:mb-0"
             data-panel-open={desktopLeftPanelOpen}
           >
             <div className="pointer-events-auto">

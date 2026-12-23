@@ -81,6 +81,7 @@ function drawnAircraftCenter(
 
 export function CameraController({
   city,
+  shownCityId,
   followFlight = null,
   fpvIcao24 = null,
   fpvFlight = null,
@@ -88,6 +89,8 @@ export function CameraController({
   panelCamera,
 }: {
   city: City;
+  /** The airport the map already shows when it is reopened. */
+  shownCityId?: string;
   followFlight?: FlightState | null;
   /** The FPV selection. Stays set while a poll misses the aircraft. */
   fpvIcao24?: string | null;
@@ -98,7 +101,7 @@ export function CameraController({
 }) {
   const { map, isLoaded } = useMap();
   const { settings } = useSettings();
-  const prevCityRef = useRef<string | null>(null);
+  const prevCityRef = useRef<string | null>(shownCityId ?? null);
   const prevFollowRef = useRef<string | null>(null);
   const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const orbitFrameRef = useRef<number | null>(null);
