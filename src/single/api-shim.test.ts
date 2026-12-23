@@ -32,7 +32,7 @@ describe("single-file API shim", () => {
   it("answers server-only routes and data without the network", async () => {
     for (const url of [
       "/api/aircraft-photos?hex=4ca123",
-      "/api/weather/metar?icao=EGLL",
+      "/api/weather/taf?icao=EGLL",
       "/api/flights/trace?hex=4ca123",
       "/data/aviation/aircraft/index.json",
       "https://hexdb.io/api/v1/route/icao/RYR1",
@@ -40,6 +40,75 @@ describe("single-file API shim", () => {
     ]) {
       assert.equal((await fetch(url)).status, 404, url);
     }
+    assert.deepEqual(network, []);
+  });
+
+  const report = {
+    icao: "EGLL",
+    available: true,
+    observation: {
+      raw: "METAR EGLL 231450Z 25014G24KT 9999 BKN008 12/08 Q1019",
+      category: "MVFR",
+      windDir: 250,
+      windKt: 14,
+      gustKt: 24,
+      visibilityMi: 6,
+      tempC: 12,
+      clouds: [{ cover: "BKN", baseFt: 800 }],
+    },
+  };
+  const answers = (status: number, body: unknown) => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      network.push(String(input));
+      return new Response(JSON.stringify(body), { status });
+    }) as typeof fetch;
+    installApiShim();
+  };
+  const metar = () => fetch("/api/weather/metar?icao=egll");
+
+  it("weather: turns the main feed's report into the card's shape", async () => {
+    answers(200, report);
+    assert.deepEqual(await (await metar()).json(), [
+      {
+        rawOb: report.observation.raw,
+        fltcat: "MVFR",
+        wdir: 250,
+        wspd: 14,
+        wgst: 24,
+        visib: 6,
+        temp: 12,
+        // The card counts cloud height in hundreds of feet.
+        clouds: [{ cover: "BKN", base: 8 }],
+      },
+    ]);
+    assert.deepEqual(network, ["https://api.freeflightmap.com/v1/airports/EGLL/weather"]);
+  });
+
+  it("weather: asks once for an airport in ten minutes", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+    answers(200, report);
+    await metar();
+    assert.equal((await metar()).status, 200);
+    assert.equal(network.length, 1);
+    t.mock.timers.tick(10 * 60_000 + 1);
+    await metar();
+    assert.equal(network.length, 2);
+  });
+
+  it("weather: keeps a missing report, not a refusal", async () => {
+    answers(200, { icao: "EGLL", available: false, observation: null });
+    assert.equal((await metar()).status, 404);
+    assert.equal((await metar()).status, 404);
+    assert.equal(network.length, 1);
+    answers(429, {});
+    network = [];
+    assert.equal((await metar()).status, 429);
+    assert.equal((await metar()).status, 429);
+    assert.equal(network.length, 2);
+  });
+
+  it("weather: rejects a code that is not an airport's", async () => {
+    assert.equal((await fetch("/api/weather/metar?icao=../x")).status, 400);
     assert.deepEqual(network, []);
   });
 
