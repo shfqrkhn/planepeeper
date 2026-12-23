@@ -15,7 +15,8 @@
     "test:trails": "tsx --test \"src/lib/trails/**/*.test.ts\" \"src/hooks/use-trail-system.test.ts\" \"src/components/map/*.test.ts\"",
     "data:refresh": "tsx tools/aviation-data/refresh.ts",
     "data:check": "tsx tools/aviation-data/check.ts",
-    "test:data": "tsx --test \"tools/aviation-data/**/*.test.ts\" \"src/lib/aircraft-registry.test.ts\""
+    "test:data": "tsx --test \"tools/aviation-data/**/*.test.ts\" \"src/lib/aircraft-registry.test.ts\"",
+    "check:shipped": "node tools/single/check-shipped.mjs"
   },
   "dependencies": {
     "@deck.gl/core": "^9.2.11",
@@ -38,7 +39,7 @@
     "cmdk": "^1.1.1",
     "country-flag-icons": "^1.6.17",
     "lucide-react": "^0.564.0",
-    "maplibre-gl": "^5.18.0",
+    "maplibre-gl": "5.24.1",
     "motion": "^12.34.0",
     "next": "16.2.9",
     "react": "19.2.4",
