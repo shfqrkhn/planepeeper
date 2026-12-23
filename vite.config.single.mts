@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, normalizePath, type Plugin } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { policy } from "./tools/single/csp.mjs";
 import { notices } from "./tools/single/notices.mjs";
 
 const path = (p: string) => normalizePath(fileURLToPath(new URL(p, import.meta.url)));
@@ -11,6 +12,7 @@ const bare = (id: string) => normalizePath(id).replace(/\.tsx?$/, "");
 const SWAPS: Record<string, string> = {
   "src/lib/flight-api-client": "src/single/flight-api-client.ts",
   "src/lib/airline-logos": "src/single/stubs/airline-logos.ts",
+  "src/lib/atc-feeds": "src/single/stubs/atc-feeds.ts",
   "src/lib/trails/source/readsb-direct-client":
     "src/single/stubs/readsb-direct-client.ts",
   "src/components/ui/provider-panel": "src/single/stubs/provider-panel.tsx",
@@ -67,7 +69,14 @@ function textFirst(): Plugin {
         html = html.slice(0, from) + html.slice(to);
       }
       const at = html.lastIndexOf("</body>");
-      page.source = html.slice(0, at) + moved.join("\n") + "\n" + html.slice(at);
+      html = html.slice(0, at) + moved.join("\n") + "\n" + html.slice(at);
+      // The policy names the script by its hash, so it is written last.
+      const charset = '<meta charset="utf-8" />';
+      if (!html.includes(charset)) this.error("no charset in the head");
+      const scripts = moved.filter((tag) => tag.startsWith("<script"));
+      page.source = html.replace(charset, () =>
+        `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${policy(scripts)}" />`,
+      );
     } },
   };
 }

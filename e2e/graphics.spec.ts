@@ -8,7 +8,7 @@ const PIXEL = Buffer.from(
 );
 const TILED_STYLE = {
   version: 8,
-  sources: { t: { type: "raster", tiles: ["https://tiles.test/{z}/{x}/{y}.png"], tileSize: 256 } },
+  sources: { t: { type: "raster", tiles: ["https://tiles.openfreemap.org/{z}/{x}/{y}.png"], tileSize: 256 } },
   layers: [{ id: "t", type: "raster", source: "t" }],
 };
 
@@ -18,7 +18,7 @@ async function open(page: Page) {
   const tiles: string[] = [];
   const headers = { "access-control-allow-origin": "*" };
   await page.route(/style\.json$/, (route) => route.fulfill({ headers, json: TILED_STYLE }));
-  await page.route(/^https:\/\/tiles\.test\//, (route) => {
+  await page.route(/^https:\/\/tiles\.openfreemap\.org\//, (route) => {
     tiles.push(new URL(route.request().url()).pathname);
     return route.fulfill({ headers, contentType: "image/png", body: PIXEL });
   });

@@ -342,7 +342,7 @@ function FpvInstruments({
             ) : (
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-card ring-1 ring-border">
                 <span className="relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-border">
-                  {genericLogoFailed ? (
+                  {genericLogoFailed || process.env.NEXT_PUBLIC_SINGLE === "1" ? (
                     <span className="text-label text-background">
                       -
                     </span>

@@ -9,3 +9,14 @@ test("Korean Air prefers the bundled PNG before probing SVG", () => {
     "/airline-logos/korean-air.svg",
   ]);
 });
+
+test("the single file ships no logo files, so it names none", () => {
+  const before = process.env.NEXT_PUBLIC_SINGLE;
+  process.env.NEXT_PUBLIC_SINGLE = "1";
+  try {
+    assert.deepEqual(airlineLogoCandidates("Korean Air", "KAL208"), []);
+  } finally {
+    if (before === undefined) delete process.env.NEXT_PUBLIC_SINGLE;
+    else process.env.NEXT_PUBLIC_SINGLE = before;
+  }
+});

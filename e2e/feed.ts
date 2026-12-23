@@ -189,5 +189,11 @@ export const count = (page: Page) => page.getByTestId("flight-count");
 export function watchErrors(page: Page): () => void {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // Anything the content policy blocks is a fault too.
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) {
+      errors.push(message.text());
+    }
+  });
   return () => expect(errors).toEqual([]);
 }

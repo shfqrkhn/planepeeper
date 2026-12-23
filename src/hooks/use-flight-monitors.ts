@@ -272,6 +272,8 @@ export function useFlightMonitors(
     let mounted = true;
 
     async function loadRepoStars() {
+      // The single-file page asks GitHub for nothing.
+      if (process.env.NEXT_PUBLIC_SINGLE === "1") return;
       try {
         const res = await fetch(GITHUB_REPO_API);
         if (!res.ok) return;
