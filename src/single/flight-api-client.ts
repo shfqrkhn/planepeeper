@@ -1,14 +1,16 @@
 // Feed client of the single-file build. It takes the place of
 // src/lib/flight-api-client.ts: a static page has no proxy, so it asks only
-// feeds that allow browser access. No key is asked for or sent.
+// feeds that allow browser access. It works without a key.
 //
-// FreeFlightMap (https://freeflightmap.com/api) gives positions. AvioADSB is
-// the backup, and the only one that finds a flight number.
+// FreeFlightMap (https://freeflightmap.com/api) gives positions, and a wider
+// view to a visitor who enters their own free key. AvioADSB is the backup, and
+// the only one that finds a flight number.
 
 import type { FlightState } from "../lib/opensky-types";
 import type { RawAircraft, ReadsbApiResponse } from "../lib/flight-api-types";
 import { MAX_RADIUS_NM, NM_PER_DEG_LAT } from "../lib/flight-api-types";
 import { parseAircraftList, type ParseOptions } from "../lib/flight-api-parsing";
+import { loadKey, saveKey } from "./feed-key-store";
 
 export type ProviderName =
   | "airplanes"
@@ -61,6 +63,8 @@ export type FeedStatus = {
   /** The main feed's own sources, from its last answer. */
   credits: Credit[];
   backupEnabled: boolean;
+  /** The visitor's own key for the main feed. */
+  key: "none" | "used" | "rejected";
 };
 
 const FEEDS = {
@@ -78,8 +82,9 @@ const FEEDS = {
   },
 } as const;
 
-/** The widest circle each feed accepts without a key, in nautical miles. */
+/** The widest circle each feed accepts, in nautical miles. */
 const MAIN_NM = 25;
+const KEYED_NM = 250;
 const BACKUP_NM = 100;
 
 type FeedState = {
@@ -104,6 +109,10 @@ let credits: Credit[];
 let lastInputAt: number;
 // Used when the browser blocks storage; lasts until the page closes.
 let hidePrivate: boolean;
+let feedKey: string | null;
+let keyRejected: boolean;
+/** Set while the stored key is being read; the first request waits for it. */
+let keyLoading: Promise<void> | null;
 
 function storage<T>(read: (s: Storage) => T, otherwise: T): T {
   try {
@@ -122,6 +131,19 @@ function start(): void {
   lastInputAt = Date.now();
   storage((s) => s.removeItem(OLD_KEY_STORAGE), undefined);
   hidePrivate = storage((s) => s.getItem(PRIVACY_STORAGE) === "1", false);
+  feedKey = null;
+  keyRejected = false;
+  keyLoading = null;
+  if (typeof indexedDB !== "undefined") {
+    const loading: Promise<void> = loadKey().then((key) => {
+      // A key entered or removed meanwhile wins over the stored one.
+      if (keyLoading !== loading) return;
+      keyLoading = null;
+      feedKey = key;
+      if (key) announce(FEED_STATUS_EVENT);
+    });
+    keyLoading = loading;
+  }
 }
 start();
 
@@ -161,6 +183,29 @@ export function setHidePrivate(hide: boolean): void {
   if (hide) announce(HIDE_PRIVATE_EVENT);
 }
 
+/** Only what a request header can carry; the feed judges the rest. */
+const KEY_SHAPE = /^[\x21-\x7e]{8,200}$/;
+
+/** Takes or removes the visitor's key. False for text that cannot be one. */
+export function setFeedKey(value: string | null): boolean {
+  const key = value?.trim() ?? null;
+  if (key !== null && !KEY_SHAPE.test(key)) return false;
+  keyLoading = null;
+  feedKey = key;
+  keyRejected = false;
+  saveKey(key);
+  // The keyless limit's wait and the move to the backup no longer hold.
+  states.freeflightmap = { ...freshState(), nextAt: states.freeflightmap.nextAt };
+  current = "freeflightmap";
+  failures = 0;
+  retryMainAt = 0;
+  announce(FEED_STATUS_EVENT);
+  announce(PROVIDER_CHANGE_EVENT);
+  return true;
+}
+
+const usableKey = () => (keyRejected ? null : feedKey);
+
 export function getFeedStatus(): FeedStatus {
   const { remaining, blockedUntil, problem } = states[current];
   return {
@@ -170,6 +215,7 @@ export function getFeedStatus(): FeedStatus {
     problem,
     credits,
     backupEnabled: backupEnabled(),
+    key: !feedKey ? "none" : keyRejected ? "rejected" : "used",
   };
 }
 
@@ -317,19 +363,31 @@ async function get(
   id: FeedId,
   path: string,
   signal?: AbortSignal,
-): Promise<{ response: Response; data: unknown }> {
+): Promise<{ response: Response; data: unknown; refusedKey: boolean }> {
   // AbortSignal.any and .timeout are missing on phones a few years old.
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal?.aborted) abort();
   signal?.addEventListener("abort", abort, { once: true });
   const timer = setTimeout(abort, TIMEOUT_MS);
+  // In a header, never in the address, and to the main feed only.
+  const key = id === "freeflightmap" ? usableKey() : null;
   try {
     const response = await fetch(FEEDS[id].base + path, {
       cache: "no-store",
       signal: controller.signal,
+      ...(key && { headers: { "X-API-Key": key } }),
     });
-    return { response, data: response.ok ? await response.json() : null };
+    const refusedKey = !!key && key === feedKey && response.status === 401;
+    if (refusedKey) {
+      keyRejected = true;
+      announce(FEED_STATUS_EVENT);
+    }
+    return {
+      response,
+      data: response.ok ? await response.json() : null,
+      refusedKey,
+    };
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener("abort", abort);
@@ -369,8 +427,9 @@ async function ask(
   const label = FEEDS[id].label;
   let response: Response;
   let data: unknown;
+  let refusedKey: boolean;
   try {
-    ({ response, data } = await get(id, path, signal));
+    ({ response, data, refusedKey } = await get(id, path, signal));
   } catch (error) {
     if (signal?.aborted) throw abortError();
     settle(id, "down");
@@ -383,6 +442,12 @@ async function ask(
 
   if (response.status === 429) {
     refused(id, response);
+    return null;
+  }
+  // Asked again shortly, without the key and so for a smaller area.
+  if (refusedKey) {
+    state.blockedUntil = Date.now() + FEEDS[id].gapMs;
+    settle(id, null);
     return null;
   }
   // The main feed says 404 for an aircraft it has not heard of.
@@ -444,6 +509,7 @@ async function area(
   signal?: AbortSignal,
   options?: ParseOptions,
 ): Promise<Answer | null> {
+  if (keyLoading) await keyLoading;
   const fromBackup = () => {
     selectFeed("avioadsb");
     const radius = Math.max(1, Math.min(BACKUP_NM, nm));
@@ -453,7 +519,8 @@ async function area(
   if (onBackup && Date.now() < retryMainAt) return fromBackup();
 
   try {
-    const radius = Math.max(1, Math.min(MAIN_NM, nm));
+    const widest = usableKey() ? KEYED_NM : MAIN_NM;
+    const radius = Math.max(1, Math.min(widest, nm));
     const answer = await ask(
       "freeflightmap",
       `/positions?lat=${lat}&lon=${lon}&radiusNm=${radius}`,
@@ -553,6 +620,7 @@ export async function fetchFlightsByRegistration(
 ): Promise<FlightApiFetchResult> {
   const tail = registration.trim().toUpperCase();
   if (!/^[A-Z0-9-]{2,10}$/.test(tail)) return EMPTY;
+  if (keyLoading) await keyLoading;
   if (waiting("freeflightmap")) return HELD;
   await takeSlot("freeflightmap", signal);
   if (waiting("freeflightmap")) return HELD;

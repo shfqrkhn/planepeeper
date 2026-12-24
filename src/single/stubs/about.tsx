@@ -86,7 +86,8 @@ export function About() {
           missing or late. Never use this for navigation or safety.
         </p>
         <p>
-          FreeFlightMap keeps your network address for 7 days. The map and pictures come
+          FreeFlightMap keeps your network address for 7 days; a key of your own, if you enter
+          one, stays in this browser and is sent only to FreeFlightMap. The map and pictures come
           from other hosts, which see your address too. A place search goes to OpenStreetMap
           and a flight search to the flight feeds, only when you press search.
         </p>

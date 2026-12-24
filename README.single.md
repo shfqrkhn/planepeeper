@@ -9,11 +9,15 @@ Changed from Aeris since December 2026.
 
 - One file, no server. It works from any static host or from disk, and needs a network for live data.
   It needs a browser from 2023 or later (iOS 16.4 or later on iPhone).
-- Live positions come from [FreeFlightMap](https://freeflightmap.com) (no key), with
+- Live positions come from [FreeFlightMap](https://freeflightmap.com) (no key needed), with
   [AvioADSB](https://avioadsb.org) as the backup (CC BY-NC 4.0).
 - A "Hide private aircraft" setting, off at first. The main feed never sends aircraft whose owners asked to
   be hidden; the backup does, unless the setting is on.
-- No accounts, keys, tracking, live radio, aircraft photos or airline logos. No weather forecast; the
+- A visitor may enter their own free FreeFlightMap key for a view up to 250 nautical miles instead of 25.
+  The page holds no key. A visitor's stays in their browser (IndexedDB, not `localStorage`) and is sent only
+  to FreeFlightMap, in a header.
+- An airport card links to its forecast in [DrizzleDiva](https://shfqrkhn.github.io/apps/drizzlediva-weather/).
+- No accounts, tracking, live radio, aircraft photos or airline logos. No weather forecast; the
   latest airport weather report is shown.
 - Opening an aircraft looks up its route in
   [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data) on GitHub and by
@@ -53,6 +57,10 @@ AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (Abo
 ## Versions
 
 The number is the Aeris version the build started from, then our own count.
+
+### 0.8.9-single.2
+
+A visitor's own feed key for a wider view, and a link from each airport to its forecast.
 
 ### 0.8.9-single.1
 

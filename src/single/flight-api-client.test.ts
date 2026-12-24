@@ -14,6 +14,7 @@ import {
   rateLimitBackoffMs,
   resetFeedsForTests,
   retryMainNow,
+  setFeedKey,
   setHidePrivate,
 } from "./flight-api-client";
 
@@ -24,6 +25,8 @@ const realFetch = globalThis.fetch;
 const store = new Map<string, string>();
 let storageBroken = false;
 let calls: string[] = [];
+/** The headers of each call, in step with `calls`. */
+let sent: (RequestInit["headers"] | undefined)[] = [];
 type Reply = () => Response | Promise<Response>;
 let main: (url: string) => Response | Promise<Response>;
 let backup: (url: string) => Response | Promise<Response>;
@@ -66,6 +69,7 @@ beforeEach(() => {
   mock.timers.enable({ apis: ["Date"], now: 1_000_000_000 });
   store.clear();
   calls = [];
+  sent = [];
   storageBroken = false;
   main = () => json(mainBody());
   backup = () => json(backupBody(), 200, quota(90));
@@ -82,7 +86,7 @@ beforeEach(() => {
   });
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
     const url = String(input);
-    assert.equal(init?.headers, undefined, "no header, so no key, is sent");
+    sent.push(init?.headers);
     calls.push(url);
     return url.startsWith(MAIN) ? main(url) : backup(url);
   }) as typeof fetch;
@@ -357,5 +361,65 @@ describe("the network coming back", () => {
     calls = [];
     await point();
     assert.ok(calls.at(-1)!.startsWith(BACKUP), String(calls));
+  });
+});
+
+const KEY = "ffm_test-key-0123456789";
+
+describe("a visitor's own key", () => {
+  it("is not sent until one is given, and the view stays at 25 nm", async () => {
+    await point();
+    assert.equal(sent[0], undefined);
+    assert.match(calls[0], /radiusNm=25$/);
+    assert.equal(getFeedStatus().key, "none");
+  });
+
+  it("goes in a header to the main feed only, and widens the view", async () => {
+    assert.equal(setFeedKey(`  ${KEY} `), true);
+    await point();
+    assert.deepEqual(sent[0], { "X-API-Key": KEY });
+    assert.match(calls[0], /radiusNm=150$/);
+    assert.equal(getFeedStatus().key, "used");
+    await toBackup();
+    calls.forEach((url, i) => {
+      assert.ok(!url.includes(KEY), "never in an address");
+      if (url.startsWith(BACKUP)) assert.equal(sent[i], undefined);
+    });
+  });
+
+  it("is dropped when the feed refuses it, which the status says", async () => {
+    setFeedKey(KEY);
+    main = () => json({ error: { code: "invalid_key" } }, 401);
+    assert.equal((await point()).rateLimited, true);
+    assert.equal(getFeedStatus().key, "rejected");
+    assert.equal(getFeedStatus().problem, null);
+    main = () => json(mainBody());
+    assert.equal((await point()).flights.length, 1);
+    assert.equal(sent.at(-1), undefined);
+    assert.match(calls.at(-1)!, /radiusNm=25$/);
+  });
+
+  it("lifts the wait the keyless limit set", async () => {
+    main = () => json({}, 429, { "retry-after": "600" });
+    await point();
+    main = () => json(mainBody());
+    setFeedKey(KEY);
+    assert.equal((await point()).flights.length, 1);
+  });
+
+  it("can be taken back", async () => {
+    setFeedKey(KEY);
+    assert.equal(setFeedKey(null), true);
+    await point();
+    assert.equal(sent[0], undefined);
+    assert.equal(getFeedStatus().key, "none");
+  });
+
+  it("must look like a key: nothing a header cannot carry", async () => {
+    for (const bad of ["", "short", "has a space in it", "line\nbreak-123456", "clé-12345678", "x".repeat(201)]) {
+      assert.equal(setFeedKey(bad), false, JSON.stringify(bad));
+    }
+    await point();
+    assert.equal(sent[0], undefined);
   });
 });

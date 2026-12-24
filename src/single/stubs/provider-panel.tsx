@@ -5,6 +5,7 @@ import {
   FEED_STATUS_EVENT,
   getFeedStatus,
   getHidePrivate,
+  setFeedKey,
   setHidePrivate,
 } from "../flight-api-client";
 
@@ -54,6 +55,76 @@ function problemText(status: ReturnType<typeof getFeedStatus>): string | null {
 }
 
 const link = "underline underline-offset-2 hover:text-foreground";
+const button = "min-h-10 rounded-md border border-border px-3 text-foreground";
+
+/** The visitor's own FreeFlightMap key: entered, shown as in use, removed. */
+function OwnKey({ state }: { state: "none" | "used" | "rejected" }) {
+  const [value, setValue] = useState("");
+  const [bad, setBad] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-2">
+      {state === "used" ? (
+        <p className="text-foreground">Using your key: a view up to 250 nautical miles.</p>
+      ) : (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const taken = setFeedKey(value);
+            setBad(!taken);
+            if (taken) setValue("");
+          }}
+        >
+          <label className="flex flex-col gap-1 text-foreground">
+            Your FreeFlightMap key (optional)
+            <input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              // 16 px, or iPhones zoom in on the field.
+              className="min-h-10 rounded-md border border-border bg-card px-2 text-[16px]"
+            />
+          </label>
+          <button type="submit" className={`${button} self-start`}>
+            Save key
+          </button>
+        </form>
+      )}
+      {bad && (
+        <p className="text-warning" role="alert">
+          That does not look like a key.
+        </p>
+      )}
+      {state === "rejected" && (
+        <p className="text-warning" role="alert">
+          FreeFlightMap did not accept your key, so none is being sent. A new key
+          can take a couple of minutes to work: save it again.
+        </p>
+      )}
+      {state !== "none" && (
+        <button type="button" className={`${button} self-start`} onClick={() => setFeedKey(null)}>
+          Remove key
+        </button>
+      )}
+      <p className="text-label text-subtle">
+        A free key gives a wider view. It stays in this browser and goes only to
+        FreeFlightMap, which can then tell that the requests are yours.
+      </p>
+      <a
+        className={`${link} flex min-h-10 items-center text-label text-subtle`}
+        href="https://freeflightmap.com/myaccount#api"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Get a free key
+      </a>
+    </div>
+  );
+}
+
 export type ProviderDropdownProps = {
   open: boolean;
   onClose: () => void;
@@ -96,7 +167,9 @@ function FeedPanel({ onClose }: { onClose: () => void }) {
           <span className="text-foreground">{feed.label}</span>
           {status.remaining !== null && ` · ${status.remaining} requests left`}
           <br />
-          {feed.terms}
+          {status.feed === "freeflightmap" && status.key === "used"
+            ? "Your own key, non-commercial use. Updates every 30 seconds."
+            : feed.terms}
         </p>
         {problem && (
           <p className="text-warning" role="alert">
@@ -122,6 +195,8 @@ function FeedPanel({ onClose }: { onClose: () => void }) {
           already leaves those out; this also hides them when the backup feed
           is in use.
         </p>
+
+        <OwnKey state={status.key} />
 
         <div className="text-label text-subtle">
           <a className={`${link} flex min-h-10 items-center`} href={feed.url} target="_blank" rel="noreferrer">
