@@ -80,6 +80,8 @@ export type MapStyle = {
    */
   imagery?: boolean;
   terrainProfile?: TerrainProfile;
+  /** Place and road names. The public Dark and Voyager maps hide them. */
+  labels?: boolean;
 };
 
 const SATELLITE_STYLE: Record<string, unknown> = {
@@ -180,12 +182,67 @@ const ALL_MAP_STYLES: MapStyle[] = [
   },
 ];
 
-// Esri's terms do not clearly cover a public page without a key.
-const ESRI = ["satellite", "topo"];
+const OPENFREEMAP = {
+  dark: "https://tiles.openfreemap.org/styles/dark",
+  positron: "https://tiles.openfreemap.org/styles/positron",
+} as const;
+
+/** Key-free maps for the public page. CARTO's free terms now ask for a key. */
+const SINGLE_MAP_STYLES: MapStyle[] = [
+  {
+    id: "dark",
+    name: "Dark",
+    style: OPENFREEMAP.dark,
+    preview: "linear-gradient(135deg, #191a1a 0%, #2d2d2d 50%, #191a1a 100%)",
+    previewUrl: "/map-previews/dark.webp",
+    dark: true,
+    labels: false,
+  },
+  {
+    id: "dark-terrain",
+    name: "Dark Terrain",
+    style: OPENFREEMAP.dark,
+    preview: "linear-gradient(135deg, #111416 0%, #1d2427 50%, #101315 100%)",
+    previewUrl: "/map-previews/dark-terrain.webp",
+    dark: true,
+    terrainProfile: "dark",
+    labels: false,
+  },
+  {
+    id: "dark-labels",
+    name: "Annotated",
+    style: OPENFREEMAP.dark,
+    preview: "linear-gradient(135deg, #1a1c1e 0%, #33363a 50%, #1a1c1e 100%)",
+    previewUrl: "/map-previews/dark-labels.webp",
+    dark: true,
+    labels: true,
+  },
+  {
+    id: "voyager",
+    name: "Voyager",
+    style: OPENFREEMAP.positron,
+    preview: "linear-gradient(135deg, #f2efe9 0%, #d4cfc4 50%, #f2efe9 100%)",
+    previewUrl: "/map-previews/voyager.webp",
+    dark: false,
+    labels: false,
+  },
+  {
+    id: "voyager-labels",
+    name: "Light Annotated",
+    style: OPENFREEMAP.positron,
+    preview: "linear-gradient(135deg, #e8e4dc 0%, #ccc7bc 50%, #e8e4dc 100%)",
+    previewUrl: "/map-previews/voyager-labels.webp",
+    dark: false,
+    labels: true,
+  },
+];
+
+export function mapStylesFor(single: boolean): MapStyle[] {
+  return single ? SINGLE_MAP_STYLES : ALL_MAP_STYLES;
+}
+
 export const MAP_STYLES: MapStyle[] =
-  process.env.NEXT_PUBLIC_SINGLE === "1"
-    ? ALL_MAP_STYLES.filter((style) => !ESRI.includes(style.id))
-    : ALL_MAP_STYLES;
+  process.env.NEXT_PUBLIC_SINGLE === "1" ? SINGLE_MAP_STYLES : ALL_MAP_STYLES;
 
 export const DEFAULT_STYLE = MAP_STYLES[0];
 
@@ -258,13 +315,17 @@ export function getAttributions(
     /** The live map's current provider id, if any. */
     flightSource?: string | null;
     cartoLost?: boolean;
+    /** The public page uses OpenFreeMap as its maps. */
+    publicMap?: boolean;
   },
 ): AttributionEntry[] {
   const credits: AttributionEntry[] = [];
+  const publicMap =
+    options?.publicMap ?? process.env.NEXT_PUBLIC_SINGLE === "1";
   // The backup stands in only for the CARTO maps.
   const backup = options?.cartoLost && /^(dark|voyager)/.test(styleId);
 
-  switch (backup ? "openfreemap" : styleId) {
+  switch (publicMap || backup ? "openfreemap" : styleId) {
     case "openfreemap":
       credits.push(
         { label: "OpenFreeMap", url: "https://openfreemap.org/" },

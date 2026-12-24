@@ -95,10 +95,12 @@ export function MapAttribution({
       key="expanded"
       attributions={attributions}
       mapName={
-      attributions[0]?.label === "OpenFreeMap"
-        ? "Backup"
-        : MAP_STYLES.find((s) => s.id === styleId)?.name
-    }
+        cartoLost &&
+        attributions[0]?.label === "OpenFreeMap" &&
+        process.env.NEXT_PUBLIC_SINGLE !== "1"
+          ? "Backup"
+          : MAP_STYLES.find((s) => s.id === styleId)?.name
+      }
       onCollapse={toggle}
     />
   ) : (

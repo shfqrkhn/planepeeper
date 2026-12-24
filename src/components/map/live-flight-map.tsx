@@ -42,6 +42,7 @@ function LiveFlightMapInner({
     <>
       <MapView
         mapStyle={style.style}
+        hideLabels={style.labels === false}
         terrainProfile={style.terrainProfile}
         isDark={style.dark}
         globeMode={settings.globeMode}

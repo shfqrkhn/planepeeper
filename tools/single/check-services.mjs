@@ -7,7 +7,6 @@ export const SERVICES = [
   { name: "FreeFlightMap", url: "https://api.freeflightmap.com/v1/health", refusesServers: true },
   { name: "AvioADSB", url: "https://avioadsb.org/v1/point/51.47/-0.45/1", backup: true },
   { name: "OpenFreeMap", url: "https://tiles.openfreemap.org/styles/dark" },
-  { name: "CARTO", url: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" },
 ];
 
 // Any web origin will do; the services answer all of them or none.

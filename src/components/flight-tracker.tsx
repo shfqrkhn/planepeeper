@@ -71,7 +71,7 @@ import { MobileFlightToast } from "@/components/ui/mobile-flight-toast";
 import { FollowBar } from "@/components/ui/follow-bar";
 import { StatusPageLink } from "@/components/ui/status-page-link";
 import type { MapStyle } from "@/lib/map-styles";
-import { basemapFor, isCartoStyle } from "@/lib/basemap-fallback";
+import { basemapFor, isCartoStyle, isOpenFreeMapStyle } from "@/lib/basemap-fallback";
 import type { City } from "@/lib/cities";
 import type { FlightState } from "@/lib/opensky";
 import type {
@@ -200,15 +200,25 @@ function FlightTrackerInner({
   const mapStyle = styleOverride ?? hydratedStyle;
   const graphics = useGraphicsRestart(mapRef, activeCity.id);
   const [cartoLost, setCartoLost] = useState(false);
+  const [mapRetry, setMapRetry] = useState(0);
+  const cartoLostRef = useRef(false);
+  cartoLostRef.current = cartoLost;
   const onCartoLost = useCallback(() => setCartoLost(true), []);
   const [radarFailed, setRadarFailed] = useState(false);
   // Offline looks the same as a lost map service, so ask again once back online.
   useEffect(() => {
-    const again = () => setCartoLost(false);
+    const again = () => {
+      if (!cartoLostRef.current) return;
+      setCartoLost(false);
+      // The public map keeps the same style URL, so remount it to try again.
+      setMapRetry((count) => count + 1);
+    };
     window.addEventListener("online", again);
     return () => window.removeEventListener("online", again);
   }, []);
-  const mapLost = cartoLost && isCartoStyle(mapStyle.style);
+  const mapLost =
+    cartoLost &&
+    (isCartoStyle(mapStyle.style) || isOpenFreeMapStyle(mapStyle.style));
   const { settings, update } = useSettings();
   const { setTheme } = useTheme();
   const isMobile = useIsMobile();
@@ -906,9 +916,12 @@ function FlightTrackerInner({
         if (pendingCallRef.current !== pending) return;
         pendingCallRef.current = null;
         if (found) return;
-        const route = formatUsualRoute(await lookupUsualRoute(pending));
-        setCallMiss({ ident: pending, route });
+        setCallMiss({ ident: pending, route: null });
         syncCallToUrl(pending);
+        const route = formatUsualRoute(await lookupUsualRoute(pending));
+        setCallMiss((current) =>
+          current?.ident === pending ? { ident: pending, route } : current,
+        );
       })
       .catch(() => {
         if (pendingCallRef.current !== pending) return;
@@ -1011,7 +1024,7 @@ function FlightTrackerInner({
         data-panel-open={desktopLeftPanelOpen}
       >
         <MapView
-          key={graphics.epoch}
+          key={`${graphics.epoch}-${mapRetry}`}
           ref={mapRef}
           center={graphics.view?.center}
           zoom={graphics.view?.zoom}
@@ -1019,6 +1032,7 @@ function FlightTrackerInner({
           bearing={graphics.view?.bearing}
           mapStyle={basemapFor(mapStyle.style, cartoLost)}
           onCartoLost={onCartoLost}
+          hideLabels={mapStyle.labels === false}
           terrainProfile={mapStyle.terrainProfile}
           isDark={mapStyle.dark}
           globeMode={settings.globeMode}

@@ -28,7 +28,8 @@ import {
 } from "@/lib/map-styles";
 import { addBuildings3DLayer } from "./buildings-3d-layer";
 import { quietWithoutStyle } from "./lost-map";
-import { cartoLost } from "@/lib/basemap-fallback";
+import { cartoLost, openFreeMapLost } from "@/lib/basemap-fallback";
+import { hideMapLabels } from "@/lib/hide-map-labels";
 import { maplibreWorkerUrl } from "@/lib/maplibre-worker";
 
 // Increase parallel tile requests for faster DEM + base tile loading.
@@ -78,8 +79,10 @@ type MapProps = {
   bearing?: number;
   minZoom?: number;
   maxZoom?: number;
-  /** CARTO cannot be read; the parent picks another style. */
+  /** The map host cannot be read; the parent names the loss or picks another style. */
   onCartoLost?: () => void;
+  /** Hide place and road names. */
+  hideLabels?: boolean;
 };
 
 export type MapRef = maplibregl.Map;
@@ -99,6 +102,7 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
     minZoom = 2,
     maxZoom = 16,
     onCartoLost,
+    hideLabels = false,
   },
   ref,
 ) {
@@ -124,6 +128,10 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
   useEffect(() => {
     isDarkRef.current = isDark;
   }, [isDark]);
+  const hideLabelsRef = useRef(hideLabels);
+  useEffect(() => {
+    hideLabelsRef.current = hideLabels;
+  }, [hideLabels]);
 
   // ── Map creation ──────────────────────────────────────────────────
   useEffect(() => {
@@ -152,7 +160,7 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
     appliedStyleRef.current = mapStyle;
 
     map.on("error", (event) => {
-      if (cartoLost(event.error)) onCartoLostRef.current?.();
+      if (cartoLost(event.error) || openFreeMapLost(event.error)) onCartoLostRef.current?.();
       // Listening takes over MapLibre's own report.
       else console.error(event.error);
     });
@@ -164,6 +172,9 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
       applyProjection(map, globeModeRef.current);
       addAerowayLayers(map, isDarkRef.current);
       addBuildings3DLayer(map, { dark: isDarkRef.current });
+      if (hideLabelsRef.current || process.env.NEXT_PUBLIC_SINGLE === "1") {
+        hideMapLabels(map, hideLabelsRef.current);
+      }
     });
     map.on("load", () => setIsLoaded(true));
     setMapInstance(map);
@@ -211,6 +222,9 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
       appliedTerrainRef.current === terrain
     ) {
       applyProjection(mapInstance, globeMode);
+      if (hideLabels || process.env.NEXT_PUBLIC_SINGLE === "1") {
+        hideMapLabels(mapInstance, hideLabels);
+      }
       return;
     }
 
@@ -236,7 +250,7 @@ export const Map = forwardRef<MapRef, MapProps>(function Map(
     } as maplibregl.StyleSwapOptions & { transformStyle: unknown });
     appliedStyleRef.current = mapStyle;
     appliedTerrainRef.current = terrain;
-  }, [mapInstance, isLoaded, mapStyle, terrainProfile, globeMode]);
+  }, [mapInstance, isLoaded, mapStyle, terrainProfile, globeMode, hideLabels]);
 
   const ctx = useMemo(
     () => ({ map: mapInstance, isLoaded }),

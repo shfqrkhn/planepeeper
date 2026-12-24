@@ -30,7 +30,7 @@ export function StyleContent({
       <div className="border-t border-border px-5 py-3">
         <p className="text-caption text-subtle">
           {process.env.NEXT_PUBLIC_SINGLE !== "1" && "Satellite © Esri · "}Terrain © AWS/Mapzen Terrain Tiles · Base maps ©
-          CARTO
+          {process.env.NEXT_PUBLIC_SINGLE === "1" ? " OpenFreeMap" : " CARTO"}
         </p>
       </div>
     </ScrollArea>

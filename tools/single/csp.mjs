@@ -5,13 +5,7 @@ const HOSTS = [
   // aircraft
   "https://api.freeflightmap.com",
   "https://avioadsb.org",
-  // maps: CARTO, the backup, terrain and radar
-  "https://basemaps.cartocdn.com",
-  "https://tiles.basemaps.cartocdn.com",
-  "https://tiles-a.basemaps.cartocdn.com",
-  "https://tiles-b.basemaps.cartocdn.com",
-  "https://tiles-c.basemaps.cartocdn.com",
-  "https://tiles-d.basemaps.cartocdn.com",
+  // maps: OpenFreeMap, terrain and radar
   "https://tiles.openfreemap.org",
   "https://s3.amazonaws.com/elevation-tiles-prod/",
   "https://api.rainviewer.com",

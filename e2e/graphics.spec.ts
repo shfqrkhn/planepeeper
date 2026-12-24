@@ -17,11 +17,26 @@ async function open(page: Page) {
   const feeds = await mockFeed(page);
   const tiles: string[] = [];
   const headers = { "access-control-allow-origin": "*" };
-  await page.route(/style\.json$/, (route) => route.fulfill({ headers, json: TILED_STYLE }));
-  await page.route(/^https:\/\/tiles\.openfreemap\.org\//, (route) => {
-    tiles.push(new URL(route.request().url()).pathname);
-    return route.fulfill({ headers, contentType: "image/png", body: PIXEL });
-  });
+  await page.route(
+    (url) => {
+      const asked = new URL(url);
+      return (
+        asked.pathname.endsWith("style.json") ||
+        (asked.hostname === "tiles.openfreemap.org" && asked.pathname.startsWith("/styles/"))
+      );
+    },
+    (route) => route.fulfill({ headers, json: TILED_STYLE }),
+  );
+  await page.route(
+    (url) => {
+      const asked = new URL(url);
+      return asked.hostname === "tiles.openfreemap.org" && !asked.pathname.startsWith("/styles/");
+    },
+    (route) => {
+      tiles.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ headers, contentType: "image/png", body: PIXEL });
+    },
+  );
   await page.goto(SUB_PATH);
   await expect(count(page)).toHaveText("4", { timeout: 20_000 });
   return { feeds, tiles };

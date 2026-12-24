@@ -176,7 +176,9 @@ export async function mockFeed(page: Page, options: Partial<Feeds> = {}): Promis
       const answer = feeds.backup?.(url) ?? defaultBackup(url, feeds.sky);
       return json(route, answer);
     }
-    if (url.pathname.endsWith("style.json")) return json(route, { status: 200, body: STYLE });
+    if (url.pathname.endsWith("style.json") || (url.hostname === "tiles.openfreemap.org" && url.pathname.startsWith("/styles/"))) {
+      return json(route, { status: 200, body: STYLE });
+    }
     return route.abort();
   });
   return feeds;

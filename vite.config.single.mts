@@ -116,6 +116,7 @@ export default defineConfig({
   build: {
     outDir: path("dist"),
     emptyOutDir: true,
+    minify: "esbuild",
     chunkSizeWarningLimit: 20_000,
   },
 });

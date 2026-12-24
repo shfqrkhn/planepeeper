@@ -27,6 +27,7 @@ Changed from Aeris since December 2026.
   [Virtual Radar Server standing data](https://github.com/vradarserver/standing-data) on GitHub and by
   callsign at [adsbdb](https://www.adsbdb.com).
 - A content policy in the page lists every host it may reach.
+- The maps are [OpenFreeMap](https://openfreemap.org) (no key). CARTO's free terms now ask for a key, and this page holds none.
 
 ## Build
 
@@ -62,6 +63,10 @@ AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (Abo
 ## Versions
 
 The number is the Aeris version the build started from, then our own count.
+
+### 0.9.0-single.5
+
+The public maps are OpenFreeMap, with no key. A live search miss is named before the usual-route lookup finishes.
 
 ### 0.9.0-single.4
 

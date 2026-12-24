@@ -9,40 +9,13 @@ async function open(page: Page) {
   await expect(count(page)).toHaveText("4", { timeout: 20_000 });
 }
 
-test("degraded: without CARTO the backup map shows, named and credited", async ({ page }) => {
+test("degraded: without the map service the loss is named and the flights stay", async ({ page }) => {
   const noErrors = watchErrors(page);
   await mockFeed(page);
-  let asked = 0;
-  await page.route(/cartocdn\.com/, (route) => route.abort());
-  await page.route(/tiles\.openfreemap\.org\/styles\/dark/, (route) => {
-    asked += 1;
-    return route.fulfill({
-      headers: CORS,
-      json: {
-        version: 8,
-        sources: {
-          ground: { type: "raster", tiles: ["https://tiles.openfreemap.org/t/{z}/{x}/{y}.png"] },
-        },
-        layers: [{ id: "ground", type: "raster", source: "ground" }],
-      },
-    });
-  });
-  // The backup has to be drawn, not only fetched.
-  let tiles = 0;
-  await page.route(/tiles\.openfreemap\.org\/t\//, (route) => {
-    tiles += 1;
-    return route.abort();
-  });
+  await page.route(/tiles\.openfreemap\.org/, (route) => route.abort());
   await open(page);
-  await expect(page.getByText("Main map not available. Showing a backup map.")).toBeVisible();
-  const credit = page.getByTestId("map-credit");
-  if (!(await credit.isVisible())) {
-    await page.getByRole("button", { name: "Show map attribution" }).click();
-  }
-  await expect(credit).toContainText("OpenFreeMap");
-  await expect(credit).not.toContainText("CARTO");
-  await expect.poll(() => tiles).toBeGreaterThan(0);
-  expect(asked).toBe(1);
+  await expect(page.getByText("Map not available.")).toBeVisible();
+  await expect(count(page)).toHaveText("4");
   noErrors();
 });
 
@@ -86,13 +59,13 @@ test("degraded: opened with no map service, the map comes back with the network"
   const abort = (route: { abort(): Promise<void> }) => route.abort();
   await page.route(gone, abort);
   await open(page);
-  await expect(page.getByText("Main map not available. Showing a backup map.")).toBeVisible();
+  await expect(page.getByText("Map not available.")).toBeVisible();
   // The aircraft layer is a second canvas, made only once a map has loaded.
   await expect(page.locator("canvas")).toHaveCount(1);
   await page.unroute(gone, abort);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.locator("canvas")).toHaveCount(2);
-  await expect(page.getByText("Main map not available. Showing a backup map.")).toHaveCount(0);
+  await expect(page.getByText("Map not available.")).toHaveCount(0);
 });
 
 test("degraded: the weather radar is credited with a link while it shows", async ({ page }) => {

@@ -319,6 +319,9 @@ export function SearchContent({
           const ident = query.trim().toUpperCase();
           setMissIdent(ident);
           syncCallToUrl(ident);
+          setLookupError(
+            `${ident} is not in the air yet, or is out of coverage.`,
+          );
           const route = formatUsualRoute(await lookupUsualRoute(ident));
           setLookupError(
             route

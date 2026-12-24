@@ -36,7 +36,7 @@ export function FeedNotice({
               ? `No aircraft heard within ${feed === "avioadsb" ? 100 : 25} nm`
             : null;
   const losses = [
-    mapLost && "Main map not available. Showing a backup map.",
+    mapLost && "Map not available.",
     radarLost && "Weather radar not available",
   ].filter((line): line is string => Boolean(line));
   const box =

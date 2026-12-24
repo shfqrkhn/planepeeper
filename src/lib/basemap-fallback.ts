@@ -24,6 +24,35 @@ export function cartoLost(error: unknown): boolean {
 export const isCartoStyle = (style: MapStyleSpec) =>
   typeof style === "string" && onCarto(style);
 
+const onOpenFreeMap = (url: string) => {
+  try {
+    return new URL(url).hostname === "tiles.openfreemap.org";
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Whether a map error means OpenFreeMap is out: its style cannot be read,
+ * or it refuses. One lost tile is not it.
+ */
+export function openFreeMapLost(error: unknown): boolean {
+  const { url, status } = (error ?? {}) as { url?: string; status?: number };
+  if (!url || !onOpenFreeMap(url)) return false;
+  try {
+    return (
+      status === 401 ||
+      status === 403 ||
+      new URL(url).pathname.startsWith("/styles/")
+    );
+  } catch {
+    return false;
+  }
+}
+
+export const isOpenFreeMapStyle = (style: MapStyleSpec) =>
+  typeof style === "string" && onOpenFreeMap(style);
+
 export function basemapFor(style: MapStyleSpec, lost: boolean): MapStyleSpec {
   return lost && isCartoStyle(style) ? FALLBACK_STYLE : style;
 }

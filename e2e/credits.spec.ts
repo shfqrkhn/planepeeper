@@ -22,7 +22,8 @@ test("credits: the page says what it is and whose work it shows", async ({ page 
   await expect(page.getByRole("link", { name: "data: FreeFlightMap" })).toHaveAttribute("href", "https://freeflightmap.com");
   await expect(mapCredit(page)).toContainText("Dark map");
   await expect(mapCredit(page)).toContainText("OpenStreetMap");
-  await expect(mapCredit(page)).toContainText("CARTO");
+  await expect(mapCredit(page)).toContainText("OpenFreeMap");
+  await expect(mapCredit(page)).not.toContainText("CARTO");
   await expect(mapCredit(page)).not.toContainText(/OpenSky|adsb\.fi/);
   // It folds away by itself.
   await expect(mapCredit(page)).toBeHidden({ timeout: 9_000 });
