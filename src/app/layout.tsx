@@ -150,6 +150,10 @@ export default function RootLayout({
             toastOptions={{
               unstyled: true,
               className: "w-full",
+              classNames: {
+                toast:
+                  "rounded-lg border border-border bg-background px-3.5 py-2.5 text-small text-foreground shadow-lift",
+              },
             }}
           />
         </ThemeProvider>

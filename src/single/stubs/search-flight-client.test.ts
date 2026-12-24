@@ -29,7 +29,7 @@ describe("kept answers", () => {
   });
   it("do not include a search the feed never answered", { timeout: 60_000 }, async () => {
     down = true;
-    assert.equal((await searchFlightsGlobal("EZY2")).length, 0);
+    await assert.rejects(searchFlightsGlobal("EZY2"), { name: "Unanswered" });
     down = false;
     assert.equal((await searchFlightsGlobal("EZY2")).length, 1);
   });

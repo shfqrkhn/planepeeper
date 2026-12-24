@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { FlightState } from "@/lib/opensky";
 import { fetchFlightByHex } from "@/lib/flight-api";
 import { cityFromFlight } from "@/components/flight-tracker-random";
@@ -130,6 +131,8 @@ export function useFlightMonitors(
             syncFpvToUrl(null, activeCity);
             if (result.flight) {
               setSelectedIcao24(result.flight.icao24);
+              if (result.flight.onGround)
+                toast.info("That shared aircraft is on the ground");
             } else {
               onLinkMissing?.();
             }

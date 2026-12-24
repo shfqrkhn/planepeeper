@@ -156,6 +156,12 @@ export function searchLocalLocations(query: string, limit = 10): LocalSearchResu
 
 const GEOCODE_TIMEOUT_MS = 8_000;
 
+function unanswered(): Error {
+  const error = new Error("The place search got no answer");
+  error.name = "Unanswered";
+  return error;
+}
+
 /**
  * Search global places via Nominatim (OpenStreetMap) through our proxy.
  * Results are cached client-side for 5 minutes.
@@ -184,7 +190,11 @@ export async function searchGeocode(
       },
     );
 
-    if (!res.ok) return [];
+    // The single build words a search that got no answer; upstream shows none.
+    if (!res.ok) {
+      if (process.env.NEXT_PUBLIC_SINGLE === "1") throw unanswered();
+      return [];
+    }
 
     const data: unknown = await res.json();
     if (!Array.isArray(data)) return [];
@@ -198,7 +208,8 @@ export async function searchGeocode(
     setGeoCached(normalized, results);
     return results;
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") return [];
+    if (err instanceof DOMException && err.name === "AbortError" && signal?.aborted) return [];
+    if (process.env.NEXT_PUBLIC_SINGLE === "1") throw unanswered();
     return [];
   } finally {
     clearTimeout(timer);

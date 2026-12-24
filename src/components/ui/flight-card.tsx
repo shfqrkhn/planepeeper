@@ -78,7 +78,10 @@ export function FlightCard({ flight, onToggleFpv }: FlightCardProps) {
       )}
 
       <div className="px-6">
-        <header className="flex min-h-16 items-center gap-3.5 py-5">
+        {/* Without a photo above, the side panel's close button is beside this. */}
+        <header
+          className={`flex min-h-16 items-center gap-3.5 py-5 ${process.env.NEXT_PUBLIC_SINGLE === "1" ? "sm:pr-8" : ""}`}
+        >
           <AirlineMark callsign={flight.callsign} airline={airline} />
           <div className="min-w-0">
             <h2 className="truncate text-title text-foreground">{identity}</h2>

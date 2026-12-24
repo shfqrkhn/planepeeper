@@ -506,6 +506,16 @@ function FlightTrackerInner({
     );
   }, [activeCity.coordinates]);
 
+  // Flown to only after the new city has taken effect: the camera flies to a
+  // newly chosen city, which would cancel a flight started before it.
+  const [geoTarget, setGeoTarget] = useState<[number, number] | null>(null);
+  useEffect(() => {
+    if (!geoTarget) return;
+    window.dispatchEvent(
+      new CustomEvent("aeris:reset-view", { detail: { center: geoTarget } }),
+    );
+  }, [geoTarget]);
+
   // Geolocation: find nearest airport, switch active city, store user dot
   useEffect(() => {
     function onGeolocate(e: Event) {
@@ -520,11 +530,7 @@ function FlightTrackerInner({
         setActiveCity(city);
       }
       // Always fly to the user's actual location (not the airport)
-      window.dispatchEvent(
-        new CustomEvent("aeris:reset-view", {
-          detail: { center: coordinates },
-        }),
-      );
+      setGeoTarget([lng, lat]);
     }
     window.addEventListener("aeris:geolocate", onGeolocate);
     return () => window.removeEventListener("aeris:geolocate", onGeolocate);
@@ -693,7 +699,8 @@ function FlightTrackerInner({
         selectFlight(result.flight, startFpv);
         return true;
       } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") return false;
+        // The search panel words this; "not found" would be untrue.
+        if (err instanceof Error && err.name === "Unanswered") throw err;
         return false;
       }
     },

@@ -1,12 +1,12 @@
 # Security Policy
 
 ## Supported Versions
-The `main` branch is the supported baseline for security fixes.
+The `single-file` branch is the supported baseline for security fixes.
 
 ## Reporting a Vulnerability
 Please do not disclose vulnerabilities publicly.
 
-Report security issues privately to the maintainers with:
+Report security issues privately with "Report a vulnerability" on this repository's Security tab, with:
 - A clear description of the issue
 - Steps to reproduce
 - Impact assessment

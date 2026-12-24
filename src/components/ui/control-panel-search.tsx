@@ -37,6 +37,8 @@ import {
 
 // ── Highlight matched text safely ──────────────────────────────────────
 
+const NO_ANSWER = "Search could not get an answer. Check the connection and try again.";
+
 function HighlightMatch({ text, query }: { text: string; query: string }) {
   if (!query) return <>{text}</>;
   const q = query.trim().toLowerCase();
@@ -160,6 +162,8 @@ export function SearchContent({
   // search: Nominatim forbids type-ahead, and the feeds count every request.
   const onSubmitOnly = process.env.NEXT_PUBLIC_SINGLE === "1";
   const [submitted, setSubmitted] = useState("");
+  // The query whose search got no answer: that is not the same as no result.
+  const [unansweredQuery, setUnansweredQuery] = useState<string | null>(null);
   const remoteQuery = onSubmitOnly ? submitted : query;
 
   // Auto-focus with a frame delay for dialog mounting, re-focus on mode switch
@@ -183,10 +187,14 @@ export function SearchContent({
     const timer = setTimeout(async () => {
       setGeoLoading(true);
       try {
+        setUnansweredQuery(null);
         const results = await searchGeocode(q, controller.signal);
         if (!controller.signal.aborted) setGeoResults(results);
       } catch {
-        if (!controller.signal.aborted) setGeoResults([]);
+        if (!controller.signal.aborted) {
+          setGeoResults([]);
+          setUnansweredQuery(q);
+        }
       } finally {
         if (!controller.signal.aborted) setGeoLoading(false);
       }
@@ -213,10 +221,14 @@ export function SearchContent({
     const timer = setTimeout(async () => {
       setGlobalLoading(true);
       try {
+        setUnansweredQuery(null);
         const results = await searchFlightsGlobal(q, controller.signal);
         if (!controller.signal.aborted) setGlobalFlights(results);
       } catch {
-        if (!controller.signal.aborted) setGlobalFlights([]);
+        if (!controller.signal.aborted) {
+          setGlobalFlights([]);
+          setUnansweredQuery(q);
+        }
       } finally {
         if (!controller.signal.aborted) setGlobalLoading(false);
       }
@@ -288,6 +300,8 @@ export function SearchContent({
           );
         }
       }
+    } catch {
+      setLookupError(NO_ANSWER);
     } finally {
       setLookupBusy(false);
     }
@@ -320,6 +334,8 @@ export function SearchContent({
       try {
         const found = await onLookupFlight(icao24);
         if (!found) setLookupError("Unable to open the selected flight");
+      } catch {
+        setLookupError(NO_ANSWER);
       } finally {
         setLookupBusy(false);
       }
@@ -536,9 +552,10 @@ export function SearchContent({
       )}
 
       {/* ── Error banner ──────────────────────────────────────────── */}
-      {lookupError && (
+      {(lookupError ||
+        (mode === "flights" && unansweredQuery === query.trim())) && (
         <p className="mx-5 mb-3 text-small text-warning" role="alert">
-          {lookupError}
+          {lookupError ?? NO_ANSWER}
         </p>
       )}
 
@@ -552,11 +569,17 @@ export function SearchContent({
           </div>
           <div className="text-center space-y-2">
             <p className="text-body font-medium text-muted-foreground">
-              {onSubmitOnly && query !== submitted ? "Not on screen" : "No results found"}
+              {onSubmitOnly && query !== submitted
+                ? "Not on screen"
+                : unansweredQuery === query.trim()
+                  ? "Search did not finish"
+                  : "No results found"}
             </p>
             <p className="text-small text-subtle max-w-[220px] leading-relaxed">
               {onSubmitOnly && query.trim().length >= 2 && query !== submitted
                 ? "Use the search button above to look further"
+                : unansweredQuery === query.trim()
+                ? NO_ANSWER
                 : mode === "locations"
                 ? "Try an airport code, city name, or landmark"
                 : "Try a callsign like UAL123 or hex like a1b2c3"}

@@ -184,3 +184,20 @@ test("an aircraft card gives no room to a photo this build cannot show", async (
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText(/No photo/)).toHaveCount(0);
 });
+
+test("sideways, the side panel's close button covers no words of the aircraft", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await mockFeed(page, { sky: [{ hex: "a00007", callsign: "TST707", type: "B38M", registration: "N707TS" }] });
+  await page.goto(SUB_PATH);
+  await expect(count(page)).toHaveText("1", { timeout: 20_000 });
+  await select(page, "TST707");
+  const close = page.getByRole("button", { name: "Close aircraft details" });
+  await expect(close).toBeVisible();
+  await page.waitForTimeout(700);
+  const words = await page
+    .locator("header", { has: page.getByRole("heading", { level: 2 }) })
+    .locator("h2")
+    .evaluate((el) => el.parentElement!.parentElement!.getBoundingClientRect().right -
+      parseFloat(getComputedStyle(el.parentElement!.parentElement!).paddingRight));
+  expect(words).toBeLessThanOrEqual((await close.boundingBox())!.x + 1);
+});

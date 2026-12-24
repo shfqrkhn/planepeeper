@@ -52,7 +52,12 @@ async function run(q: string, key: string): Promise<FlightState[]> {
     unanswered ||= rateLimited || Boolean(failed);
   }
   // A feed that did not answer has not said there is no such flight.
-  if (unanswered) cache.delete(key);
+  if (unanswered) {
+    cache.delete(key);
+    const error = new Error("No feed answered the search");
+    error.name = "Unanswered";
+    throw error;
+  }
   return [];
 }
 

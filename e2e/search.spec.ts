@@ -133,3 +133,39 @@ test("search: tapping the tab already open keeps the search going", async ({ pag
   await page.getByRole("button", { name: "Flights" }).click();
   await expect(dialog(page).getByRole("option", { name: /AXB2680/ })).toBeVisible({ timeout: 40_000 });
 });
+
+test("search: a shared link to a landed aircraft says it is on the ground", async ({ page }) => {
+  const craft = mainReply([{ hex: "b00004", callsign: "GND001", altitude: null, onGround: true }], 38.5, -121.5).aircraft[0];
+  await mockFeed(page, {
+    sky: [],
+    main: (url) =>
+      url.pathname === "/v1/positions/b00004"
+        ? { status: 200, body: { updated: new Date().toISOString(), aircraft: craft, credits: [] } }
+        : null,
+  });
+  await page.goto(SUB_PATH + "?fpv=b00004");
+  await expect(page.getByText("That shared aircraft is on the ground")).toBeVisible({ timeout: 30_000 });
+});
+
+test("search: a place search that got no answer does not say there is no such place", async ({ page }) => {
+  await mockFeed(page);
+  await page.route(/nominatim\.openstreetmap\.org/, (route) => route.abort());
+  await page.goto(SUB_PATH);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Locations" }).click();
+  await page.getByRole("combobox").fill("Qqzzy");
+  await page.getByRole("combobox").press("Enter");
+  await expect(page.getByText("Search could not get an answer")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("No results found")).toHaveCount(0);
+});
+
+test("search: a flight search that got no answer says so, not that there is no flight", async ({ page }) => {
+  await mockFeed(page, { sky: [], main: () => ({ status: 500, body: {} }), backup: () => ({ status: 500, body: {} }) });
+  await page.goto(SUB_PATH);
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Flights" }).click();
+  await page.getByRole("combobox").fill("ZZY987");
+  await page.getByRole("option", { name: /Search worldwide/ }).click();
+  await expect(page.getByText("Search could not get an answer").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/No live flight match/)).toHaveCount(0);
+});

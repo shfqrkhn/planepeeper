@@ -141,3 +141,31 @@ test("graphics: without 3D graphics the page says so in plain words", async ({ p
   await expect(page.getByRole("alert")).not.toContainText("{");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
+
+test("camera: flying to my location ends at the person, not at the nearest airport", async ({ page }) => {
+  // Out at sea, some 230 km from the nearest airport.
+  const me = { lat: 37.0, lon: -125.0 };
+  await page.addInitScript((me) => {
+    navigator.geolocation.getCurrentPosition = (ok) =>
+      ok({ coords: { latitude: me.lat, longitude: me.lon, accuracy: 10 } } as GeolocationPosition);
+  }, me);
+  const { tiles } = await open(page);
+  await settled(page, tiles);
+  const from = tiles.length;
+  await page.getByRole("button", { name: "Map controls" }).click();
+  await page.getByRole("button", { name: "Fly to my location" }).click();
+  await page.waitForTimeout(3_000);
+  await settled(page, tiles);
+  // The tile under the person, at whatever zoom the view ended on.
+  const under = (z: number) => {
+    const rad = (me.lat * Math.PI) / 180;
+    const x = Math.floor(((me.lon + 180) / 360) * 2 ** z);
+    const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * 2 ** z);
+    return `/${z}/${x}/${y}.png`;
+  };
+  const seen = tiles.slice(from);
+  expect(
+    seen.some((t) => Number(t.split("/")[1]) >= 8 && t === under(Number(t.split("/")[1]))),
+    `tiles asked for after the tap: ${seen.slice(-6).join(" ")}`,
+  ).toBe(true);
+});
