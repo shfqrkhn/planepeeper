@@ -20,7 +20,7 @@ async function refusedBy(page: Page, attempt: string) {
           style: () => document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "https://example.com/a.css" })),
           font: () => new FontFace("x", "url(https://example.com/a.woff2)").load(),
           // A data: worker, since another site's worker is refused before the policy is asked.
-          worker: () => new Worker("data:text/javascript,1"),
+          worker: () => new Worker("./outside-worker.js"),
           base: () => document.head.append(Object.assign(document.createElement("base"), { href: "https://example.com/" })),
           form: () => {
             const form = Object.assign(document.createElement("form"), { action: "https://example.com/" });

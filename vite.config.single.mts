@@ -16,6 +16,7 @@ const bare = (id: string) => normalizePath(id).replace(/\.tsx?$/, "");
 const SWAPS: Record<string, string> = {
   "src/lib/flight-api-client": "src/single/flight-api-client.ts",
   "src/lib/airline-logos": "src/single/stubs/airline-logos.ts",
+  "src/lib/maplibre-worker": "src/single/stubs/maplibre-worker.ts",
   "src/lib/atc-feeds": "src/single/stubs/atc-feeds.ts",
   "src/lib/trails/source/readsb-direct-client":
     "src/single/stubs/readsb-direct-client.ts",
@@ -105,6 +106,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path("src"),
+      "meshoptimizer/decoder": path("src/single/stubs/meshopt.ts"),
       "next/dynamic": path("src/single/shims/dynamic.tsx"),
       "next/image": path("src/single/shims/image.tsx"),
       "@wrksz/themes/client": path("src/single/shims/themes.tsx"),

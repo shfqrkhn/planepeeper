@@ -31,6 +31,6 @@ test("the backup map carries its own credit", () => {
   const labels = (id: string, lost: boolean) =>
     getAttributions(id, { cartoLost: lost }).map((entry) => entry.label);
   const carto = MAP_STYLES[0].id;
-  assert.deepEqual(labels(carto, true), ["OpenFreeMap", "OpenMapTiles", "OpenStreetMap", "MapLibre"]);
-  assert.ok(labels(carto, false).includes("CARTO"));
+  assert.deepEqual(labels(carto, true), ["OpenFreeMap", "OpenMapTiles", "OpenStreetMap"]);
+  assert.ok(labels(carto, false).includes("© CARTO"));
 });

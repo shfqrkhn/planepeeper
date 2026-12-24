@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { chromeIn } from "@/lib/motion";
 import { Dices, Plane } from "lucide-react";
 import {
   AtcTrigger,
@@ -131,16 +132,11 @@ export function StatusBar({
         onRandomAirport={onRandomAirport}
       />
 
-      <div className="pointer-events-none! flex flex-col-reverse items-start gap-2 sm:flex-row sm:items-center">
+      <div className="pointer-events-none! flex flex-col-reverse items-start gap-2 sm:flex-row sm:items-center short:flex-col-reverse short:items-start">
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{
-            type: "spring",
-            stiffness: 300,
-            damping: 24,
-            delay: 0.4,
-          }}
+          transition={chromeIn(0.1)}
           className="flex items-center gap-3 rounded-lg border px-3.5 py-2 border-border bg-background"
           aria-live="polite"
           aria-atomic="true"
@@ -189,12 +185,7 @@ export function StatusBar({
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{
-            type: "spring",
-            stiffness: 300,
-            damping: 24,
-            delay: 0.48,
-          }}
+          transition={chromeIn(0.14)}
           className="flex items-center gap-3 rounded-lg border px-3.5 py-2 border-border bg-background"
         >
           <button

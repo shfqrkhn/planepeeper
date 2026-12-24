@@ -1,7 +1,10 @@
 // ── Aircraft Model Mapping ─────────────────────────────────────────────
 //
 // Maps ADS-B category + ICAO typeCode → 3D model silhouette.
-// The GLB files are in public/models/aircraft/, made by tools/models.
+// Models are GLB files served from Cloudinary CDN, built from the sources in
+// tools/models/source by `npm run data:models` into public/models/aircraft/,
+// then uploaded. Set NEXT_PUBLIC_AERIS_MODEL_BASE=/models/aircraft to load
+// the local build instead, to check models before uploading them.
 //
 // Category-based fallback assigns generic silhouettes (narrowbody, etc.).
 // TypeCode-based matching routes iconic types (A380, B737) to dedicated models.
@@ -25,7 +28,42 @@ export type AircraftModelKey =
   | "glider"
   | "fighter"
   | "drone"
-  | "generic";
+  | "generic"
+  // Type-specific models, from Flightradar24.
+  | "a318"
+  | "a319"
+  | "a320"
+  | "a321"
+  | "a332"
+  | "a333"
+  | "a343"
+  | "a346"
+  | "a359"
+  | "b738"
+  | "b739"
+  | "b744"
+  | "b748"
+  | "b752"
+  | "b753"
+  | "b762"
+  | "b763"
+  | "b764"
+  | "b772"
+  | "b773"
+  | "b788"
+  | "b789"
+  | "e170"
+  | "e190"
+  | "crj700"
+  | "crj900"
+  | "cs100"
+  | "cs300"
+  | "q400"
+  | "atr42"
+  | "atr72"
+  | "bae146"
+  | "citation"
+  | "pa28";
 
 export const ALL_MODEL_KEYS: readonly AircraftModelKey[] = [
   "a380",
@@ -42,17 +80,100 @@ export const ALL_MODEL_KEYS: readonly AircraftModelKey[] = [
   "fighter",
   "drone",
   "generic",
+  "a318",
+  "a319",
+  "a320",
+  "a321",
+  "a332",
+  "a333",
+  "a343",
+  "a346",
+  "a359",
+  "b738",
+  "b739",
+  "b744",
+  "b748",
+  "b752",
+  "b753",
+  "b762",
+  "b763",
+  "b764",
+  "b772",
+  "b773",
+  "b788",
+  "b789",
+  "e170",
+  "e190",
+  "crj700",
+  "crj900",
+  "cs100",
+  "cs300",
+  "q400",
+  "atr42",
+  "atr72",
+  "bae146",
+  "citation",
+  "pa28",
 ] as const;
 
 // ── URL Resolution ─────────────────────────────────────────────────────
 
-type AircraftModelFileKey = Exclude<AircraftModelKey, "a380" | "generic">;
+type AircraftModelFileKey =
+  | "b737"
+  | "narrowbody"
+  | "widebody-2eng"
+  | "widebody-4eng"
+  | "regional-jet"
+  | "light-prop"
+  | "turboprop"
+  | "helicopter"
+  | "bizjet"
+  | "glider"
+  | "fighter"
+  | "drone";
 
+// Upstream draws each type with its own model (from Flightradar24, GPL-2.0,
+// which does not combine with this app's licence in one file). Here each type
+// draws the closest of our own silhouettes, at the type's real wingspan.
 const MODEL_FILE_OVERRIDES: Partial<
   Record<AircraftModelKey, AircraftModelFileKey>
 > = {
   a380: "widebody-4eng",
   generic: "narrowbody",
+  a318: "narrowbody",
+  a319: "narrowbody",
+  a320: "narrowbody",
+  a321: "narrowbody",
+  a332: "widebody-2eng",
+  a333: "widebody-2eng",
+  a343: "widebody-4eng",
+  a346: "widebody-4eng",
+  a359: "widebody-2eng",
+  b738: "b737",
+  b739: "b737",
+  b744: "widebody-4eng",
+  b748: "widebody-4eng",
+  b752: "narrowbody",
+  b753: "narrowbody",
+  b762: "widebody-2eng",
+  b763: "widebody-2eng",
+  b764: "widebody-2eng",
+  b772: "widebody-2eng",
+  b773: "widebody-2eng",
+  b788: "widebody-2eng",
+  b789: "widebody-2eng",
+  e170: "regional-jet",
+  e190: "regional-jet",
+  crj700: "regional-jet",
+  crj900: "regional-jet",
+  cs100: "narrowbody",
+  cs300: "narrowbody",
+  q400: "turboprop",
+  atr42: "turboprop",
+  atr72: "turboprop",
+  bae146: "regional-jet",
+  citation: "bizjet",
+  pa28: "light-prop",
 };
 
 export function resolveModelFileKey(
@@ -61,7 +182,16 @@ export function resolveModelFileKey(
   return MODEL_FILE_OVERRIDES[key] ?? (key as AircraftModelFileKey);
 }
 
-export function modelUrl(key: AircraftModelKey): string {
+/**
+ * Upstream has a light and a detailed level for each model. Ours are light
+ * enough to serve both, so the level is accepted and ignored.
+ */
+export type ModelDetail = "map" | "detail";
+
+export function modelUrl(
+  key: AircraftModelKey,
+  _detail: ModelDetail = "map",
+): string {
   const file = resolveModelFileKey(key);
   // The single-file build carries its models inline.
   const inline = (globalThis as { __AERIS_MODELS__?: Record<string, string> })
@@ -86,6 +216,40 @@ export const MODEL_KEY_WINGSPAN: Readonly<Record<AircraftModelKey, number>> = {
   glider: 18,
   drone: 5,
   generic: 30,
+  a318: 34.1,
+  a319: 35.8,
+  a320: 35.8,
+  a321: 35.8,
+  a332: 60.3,
+  a333: 60.3,
+  a343: 60.3,
+  a346: 63.5,
+  a359: 64.8,
+  b738: 35.8,
+  b739: 35.8,
+  b744: 64.4,
+  b748: 68.4,
+  b752: 38.1,
+  b753: 38.1,
+  b762: 47.6,
+  b763: 47.6,
+  b764: 51.9,
+  b772: 60.9,
+  b773: 60.9,
+  b788: 60.1,
+  b789: 60.1,
+  e170: 26.0,
+  e190: 28.7,
+  crj700: 23.2,
+  crj900: 24.9,
+  cs100: 35.1,
+  cs300: 35.1,
+  q400: 28.4,
+  atr42: 24.6,
+  atr72: 27.1,
+  bae146: 26.3,
+  citation: 15.9,
+  pa28: 10.7,
 };
 
 // ── Model Heading ──────────────────────────────────────────────────────
@@ -98,6 +262,119 @@ export const MODEL_KEY_WINGSPAN: Readonly<Record<AircraftModelKey, number>> = {
 export function modelNoseTurn(_key: AircraftModelKey): number {
   return -90;
 }
+
+// ── Type designator → type-specific model ─────────────────────────────
+//
+// ICAO designators with a wingspan of their own. A close
+// sibling borrows one where it has none: the neo and MAX families take their
+// predecessors', the A350-1000 the A350-900's, and the 777-300ER the 777-300's.
+// Anything not listed falls through to the generic families below.
+
+const TYPE_SPECIFIC_MODEL: Readonly<Record<string, AircraftModelKey>> = {
+  // Airbus narrowbodies and the A220
+  A318: "a318",
+  A319: "a319",
+  A19N: "a319",
+  A320: "a320",
+  A20N: "a320",
+  A321: "a321",
+  A21N: "a321",
+  BCS1: "cs100",
+  BCS3: "cs300",
+  // Airbus widebodies
+  A332: "a332",
+  A338: "a332",
+  A333: "a333",
+  A339: "a333",
+  A342: "a343",
+  A343: "a343",
+  A345: "a346",
+  A346: "a346",
+  A359: "a359",
+  A35K: "a359",
+  A388: "a380",
+  // Boeing 737
+  B736: "b737",
+  B737: "b737",
+  B37M: "b737",
+  B738: "b738",
+  B38M: "b738",
+  B739: "b739",
+  B39M: "b739",
+  B3XM: "b739",
+  // Boeing widebodies and the 757
+  B741: "b744",
+  B742: "b744",
+  B743: "b744",
+  B744: "b744",
+  B74R: "b744",
+  B74S: "b744",
+  B748: "b748",
+  B752: "b752",
+  B753: "b753",
+  B762: "b762",
+  B763: "b763",
+  B764: "b764",
+  B772: "b772",
+  B77L: "b772",
+  B773: "b773",
+  B77W: "b773",
+  B778: "b773",
+  B779: "b773",
+  B788: "b788",
+  B789: "b789",
+  B78X: "b789",
+  // Regional jets and turboprops
+  E170: "e170",
+  E175: "e170",
+  E75L: "e170",
+  E75S: "e170",
+  E190: "e190",
+  E195: "e190",
+  E290: "e190",
+  E295: "e190",
+  CRJ7: "crj700",
+  CRJ9: "crj900",
+  CRJX: "crj900",
+  DH8D: "q400",
+  AT43: "atr42",
+  AT44: "atr42",
+  AT45: "atr42",
+  AT46: "atr42",
+  AT72: "atr72",
+  AT73: "atr72",
+  AT75: "atr72",
+  AT76: "atr72",
+  B461: "bae146",
+  B462: "bae146",
+  B463: "bae146",
+  RJ70: "bae146",
+  RJ85: "bae146",
+  RJ1H: "bae146",
+  // Cessna Citations and the Piper Cherokee
+  C500: "citation",
+  C501: "citation",
+  C510: "citation",
+  C525: "citation",
+  C25A: "citation",
+  C25B: "citation",
+  C25C: "citation",
+  C25M: "citation",
+  C550: "citation",
+  C551: "citation",
+  C55B: "citation",
+  C560: "citation",
+  C56X: "citation",
+  C650: "citation",
+  C680: "citation",
+  C68A: "citation",
+  C700: "citation",
+  C750: "citation",
+  P28A: "pa28",
+  P28B: "pa28",
+  P28R: "pa28",
+  P28T: "pa28",
+};
 
 // ── Category → Model Key (DO-260B emitter categories) ──────────────────
 export function categoryToModelKey(category: number | null): AircraftModelKey {
@@ -143,6 +420,10 @@ export function typeCodeToModelKey(
 ): AircraftModelKey | null {
   if (!typeCode) return null;
   const tc = typeCode.toUpperCase();
+
+  // ── Type-specific models ─────────────────────────────────────────
+  const specific = TYPE_SPECIFIC_MODEL[tc];
+  if (specific) return specific;
 
   // ── Narrowbody airliners ─────────────────────────────────────────
   // Airbus A318/A319/A320/A321, neo variants (A19N/A20N/A21N),
@@ -326,20 +607,17 @@ export function bucketFlightsByModel(
 
 let preloaded = false;
 
-const PREFETCH_KEYS: AircraftModelKey[] = [
-  "narrowbody",
-  "b737",
-  "widebody-2eng",
-];
-
 export function preloadAllModels(): void {
   if (preloaded || typeof document === "undefined") return;
   preloaded = true;
 
-  for (const key of PREFETCH_KEYS) {
+  for (const key of ALL_MODEL_KEYS) {
+    const url = modelUrl(key);
+    // Inline models are already here.
+    if (url.startsWith("data:")) continue;
     const link = document.createElement("link");
     link.rel = "prefetch";
-    link.href = modelUrl(key);
+    link.href = url;
     link.as = "fetch";
     link.crossOrigin = "anonymous";
     document.head.appendChild(link);

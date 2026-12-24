@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { Fragment, useState, useCallback, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { POPOVER_IN, POPOVER_OUT } from "@/lib/motion";
 import { Info } from "lucide-react";
 import {
   getAttributions,
@@ -13,7 +14,11 @@ type MapAttributionProps = {
   styleId: string;
   showAirspace?: boolean;
   cartoLost?: boolean;
-  showRadar?: boolean;
+  showWeatherRadar?: boolean;
+  /** The provider the live map's aircraft currently come from. */
+  flightSource?: string | null;
+  /** Stay folded to the info button until it's tapped, at every width. */
+  startCollapsed?: boolean;
 };
 
 const SM_BREAKPOINT = 640;
@@ -25,13 +30,16 @@ export function MapAttribution({
   styleId,
   showAirspace,
   cartoLost,
-  showRadar,
+  showWeatherRadar,
+  flightSource,
+  startCollapsed = false,
 }: MapAttributionProps) {
   const [expanded, setExpanded] = useState(false);
   const attributions = getAttributions(styleId, {
     showAirspace,
     cartoLost,
-    showRadar,
+    showWeatherRadar,
+    flightSource,
   });
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -45,6 +53,7 @@ export function MapAttribution({
 
   // Expand by default on larger screens (after mount to avoid hydration mismatch)
   useEffect(() => {
+    if (startCollapsed) return;
     const mq = window.matchMedia(`(min-width: ${SM_BREAKPOINT}px)`);
     const sync = () => setExpanded(mq.matches);
     // The fold is timed from the frame that opens the credit: a busy phone can
@@ -61,7 +70,7 @@ export function MapAttribution({
       window.clearTimeout(foldTimer.current);
       mq.removeEventListener("change", sync);
     };
-  }, []);
+  }, [startCollapsed]);
 
   // Close on outside click for small screens. On the click, not the press: folding
   // moves the credit, and a press would fold it onto the button being tapped.
@@ -69,7 +78,7 @@ export function MapAttribution({
     if (!expanded) return;
     function handleClick(e: MouseEvent) {
       if (
-        window.innerWidth >= SM_BREAKPOINT ||
+        (!startCollapsed && window.innerWidth >= SM_BREAKPOINT) ||
         !containerRef.current ||
         // The path, not the target: the button tapped may be gone already.
         e.composedPath().includes(containerRef.current)
@@ -79,7 +88,7 @@ export function MapAttribution({
     }
     document.addEventListener("click", handleClick);
     return () => document.removeEventListener("click", handleClick);
-  }, [expanded]);
+  }, [expanded, startCollapsed]);
 
   const credit = expanded ? (
     <ExpandedAttribution
@@ -111,10 +120,9 @@ export function MapAttribution({
 function CollapsedAttribution({ onExpand }: { onExpand: () => void }) {
   return (
     <motion.button
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ duration: 0.15 }}
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1, transition: POPOVER_IN }}
+      exit={{ opacity: 0, scale: 0.98, transition: POPOVER_OUT }}
       onClick={onExpand}
       className="pointer-events-auto flex h-5 w-5 items-center justify-center rounded-full transition-colors bg-background border border-border text-subtle"
       aria-label="Show map attribution"
@@ -137,14 +145,12 @@ function ExpandedAttribution({
   return (
     <motion.div
       data-testid="map-credit"
-      initial={{ opacity: 0, scale: 0.95, y: 4 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.95, y: 4 }}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      initial={{ opacity: 0, scale: 0.97, y: 4 }}
+      animate={{ opacity: 1, scale: 1, y: 0, transition: POPOVER_IN }}
+      exit={{ opacity: 0, scale: 0.98, transition: POPOVER_OUT }}
       // On a phone the open credit sits above the status bar, not over it. The
-      // margin is here so the credit keeps it while it closes, and never drops
-      // onto what is being tapped.
-      className={`pointer-events-auto flex items-center gap-1.5 rounded-md px-2 py-1 bg-background border border-border ${SINGLE ? "max-sm:mb-9" : ""}`}
+      // margin is here so the credit keeps it while it closes.
+      className={`${SINGLE ? "max-sm:mb-9 " : ""}origin-bottom-right flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-1.5 rounded-md px-2 py-1 bg-background border border-border`}
     >
       <button
         onClick={onCollapse}
@@ -153,61 +159,32 @@ function ExpandedAttribution({
       >
         <Info className="h-2.5 w-2.5" />
       </button>
-      <span
-        className="flex flex-wrap items-center gap-x-1 text-micro leading-tight text-subtle"
-      >
-        <span
-          className="font-medium text-subtle"
-        >
-          {SINGLE && mapName ? `${mapName} map ©` : "©"}
-        </span>
-        {attributions.map((attr, i) => (
-          <span key={attr.label} className="inline-flex items-center">
-            <a
-              href={attr.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:underline text-subtle"
-            >
-              {attr.label}
-            </a>
-            {i < attributions.length - 1 && (
-              <span
-                className="ml-1 text-subtle"
-              >
-                ·
-              </span>
-            )}
-          </span>
-        ))}
-        {!SINGLE && (
-          <>
-            <span
-              className="ml-0.5 text-subtle"
-            >
-              ·
-            </span>
-            <a
-              href="https://opensky-network.org/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:underline text-subtle"
-            >
-              OpenSky Network
-            </a>
-            <span className="ml-0.5 text-subtle">
-              ·
-            </span>
-            <a
-              href="https://adsb.fi/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:underline text-subtle"
-            >
-              adsb.fi
-            </a>
-          </>
+      {/* Lines break only between credits, and are balanced, so no credit
+          is left alone on the last line or split across two. */}
+      <span className="min-w-0 text-balance text-micro leading-tight text-subtle">
+        {SINGLE && mapName && (
+          <span className="font-medium">{`${mapName} map: `}</span>
         )}
+        {attributions.map((attr, i) => (
+          <Fragment key={attr.label}>
+            <span className="whitespace-nowrap">
+              {attr.url ? (
+                <a
+                  href={attr.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-colors hover:underline text-subtle"
+                >
+                  {attr.label}
+                </a>
+              ) : (
+                attr.label
+              )}
+              {i < attributions.length - 1 && " ·"}
+            </span>
+            {i < attributions.length - 1 && " "}
+          </Fragment>
+        ))}
       </span>
     </motion.div>
   );

@@ -26,15 +26,29 @@ const FPV_POINT_RADIUS = 2;
  */
 const MAX_EMPTY_STREAK = 3;
 
+function positionOf(
+  flights: FlightState[],
+  icao24: string,
+): { lng: number; lat: number } | null {
+  const flight = flights.find((f) => f.icao24.toLowerCase() === icao24);
+  return flight?.longitude != null && flight.latitude != null
+    ? { lng: flight.longitude, lat: flight.latitude }
+    : null;
+}
+
 /**
  * Fetches flights from whichever provider answers quickest.
  * In FPV mode the query center moves with the tracked aircraft.
  * City changes are ignored while in FPV.
+ *
+ * @param followIcao24 The aircraft the map follows, which the city's area
+ *   moves along with, or it would leave the results and end its own follow.
  */
 export function useFlights(
   city: City | null,
   fpvIcao24: string | null = null,
   fpvSeedCenter: { lng: number; lat: number } | null = null,
+  followIcao24: string | null = null,
 ) {
   const [flights, setFlights] = useState<FlightState[]>([]);
   const [loading, setLoading] = useState(false);
@@ -44,6 +58,9 @@ export function useFlights(
   const [source, setSource] = useState<string | null>(null);
   /** The feed answered, and there is nothing here. */
   const [empty, setEmpty] = useState(false);
+  // The provider of the flights on the map, which the map's credit names.
+  // `source` follows every poll, even one whose flights are not kept.
+  const [shownSource, setShownSource] = useState<string | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -59,6 +76,8 @@ export function useFlights(
     fpvSeedCenter,
   );
   const fpvIcao24Ref = useRef<string | null>(fpvIcao24);
+  /** Where the followed aircraft last was, while there is one. */
+  const followCenterRef = useRef<{ lng: number; lat: number } | null>(null);
   const fpvSeedRef = useRef<string | null>(null);
   const fetchDataRef = useRef<(target: City) => void>(() => {});
 
@@ -68,6 +87,16 @@ export function useFlights(
   }, [fpvIcao24, fpvSeedCenter]);
 
   useEffect(() => {
+    if (!followIcao24) {
+      followCenterRef.current = null;
+      return;
+    }
+    // Missing from a poll or two, it is looked for where it last was.
+    const position = positionOf(flights, followIcao24);
+    if (position) followCenterRef.current = position;
+  }, [followIcao24, flights]);
+
+  useEffect(() => {
     if (!fpvIcao24) {
       fpvCenterRef.current = null;
       fpvSeedRef.current = null;
@@ -75,10 +104,8 @@ export function useFlights(
     }
     if (fpvSeedRef.current === fpvIcao24) return;
 
-    const match = flights.find((f) => f.icao24.toLowerCase() === fpvIcao24);
-    if (match?.longitude != null && match?.latitude != null) {
-      fpvCenterRef.current = { lng: match.longitude, lat: match.latitude };
-    }
+    const position = positionOf(flights, fpvIcao24);
+    if (position) fpvCenterRef.current = position;
     fpvSeedRef.current = fpvIcao24;
   }, [fpvIcao24, flights]);
 
@@ -173,8 +200,8 @@ export function useFlights(
             searchedRef.current,
           );
           searchedRef.current = searched;
-          lat = searched?.lat ?? target.coordinates[1];
-          lon = searched?.lon ?? target.coordinates[0];
+          lat = followCenterRef.current?.lat ?? searched?.lat ?? target.coordinates[1];
+          lon = followCenterRef.current?.lng ?? searched?.lon ?? target.coordinates[0];
           radiusDeg = target.radius;
         }
 
@@ -231,19 +258,13 @@ export function useFlights(
         flightsRef.current = result.flights;
         setFlights(result.flights);
         setEmpty(result.flights.length === 0);
+        setShownSource(result.flights.length > 0 ? (result.source ?? null) : null);
         lastFetchRef.current = Date.now();
 
         // Update FPV center to follow tracked aircraft
         if (inFpv && fpvIcao24Ref.current) {
-          const tracked = result.flights.find(
-            (f) => f.icao24.toLowerCase() === fpvIcao24Ref.current,
-          );
-          if (tracked?.longitude != null && tracked?.latitude != null) {
-            fpvCenterRef.current = {
-              lng: tracked.longitude,
-              lat: tracked.latitude,
-            };
-          }
+          const position = positionOf(result.flights, fpvIcao24Ref.current);
+          if (position) fpvCenterRef.current = position;
         }
 
         scheduleNext(target, pollIntervalMs());
@@ -424,5 +445,6 @@ export function useFlights(
     retryIn: city ? retryIn : 0,
     source: city ? source : null,
     empty: city ? empty : false,
+    shownSource: city ? shownSource : null,
   };
 }

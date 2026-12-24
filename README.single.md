@@ -58,6 +58,11 @@ AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (Abo
 
 The number is the Aeris version the build started from, then our own count.
 
+### 0.9.0-single.1
+
+PlanePeeper 2.0: built on Aeris 0.9.0, with its new motion along each aircraft's path, map engine and
+controls. Each aircraft type now has its own real wingspan, drawn with our own shapes.
+
 ### 0.8.9-single.2
 
 A visitor's own feed key for a wider view, and a link from each airport to its forecast.

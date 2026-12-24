@@ -7,12 +7,11 @@ import {
   type AircraftLayerParams,
   aircraftOrientation,
   buildAircraftModelLayers,
-  modelTailShareFor,
+  buildFollowedAircraftLayer,
   normalizeScene,
 } from "./aircraft-model-layers";
 import {
   ALL_MODEL_KEYS,
-  type AircraftModelKey,
   modelNoseTurn,
 } from "./aircraft-model-mapping";
 import type { AircraftScreenSize } from "./aircraft-size";
@@ -76,7 +75,8 @@ function makeNarrowbodyFlight(): FlightState {
     trueTrack: 90,
     velocity: 220,
     category: 4,
-    typeCode: "A320",
+    // A Boeing 717 draws the generic narrowbody model.
+    typeCode: "B712",
     onGround: false,
   } as FlightState;
 }
@@ -92,6 +92,7 @@ function narrowbodyParams(
     dataVersion: 0,
     layersVisible: true,
     globeFade: 1,
+    onSphere: false,
     aircraftSizes,
     altitudeDisplayMode: "realistic",
     altColors: false,
@@ -112,6 +113,15 @@ function narrowbodyLayer(aircraftSizes: Map<string, AircraftScreenSize>) {
   assert.ok(layer);
   return { flight, props: layer.props };
 }
+
+test("only models some aircraft uses get a layer, and so a download", () => {
+  const ids = buildAircraftModelLayers(narrowbodyParams(new Map())).map(
+    (layer) => layer.props.id,
+  );
+  assert.ok(ids.includes("flight-aircraft-narrowbody"));
+  // No test flies a glider; its model must not load just because the page did.
+  assert.ok(!ids.includes("flight-aircraft-glider"));
+});
 
 test("a model sits on its reported position", () => {
   const { flight, props } = narrowbodyLayer(new Map());
@@ -150,7 +160,8 @@ test("a model is drawn at its altitude's presentation height", () => {
     d: FlightState,
   ) => number[];
 
-  assert.equal(position(flight)[2], 50_400);
+  // Presentation draws heights twice as high.
+  assert.equal(position(flight)[2], 22_000);
 });
 
 test("a model still loading is handed back to deck untouched", () => {
@@ -175,7 +186,8 @@ test("a loaded model's chosen scene is normalised", () => {
   };
 
   assert.equal(getScene({ scenes: [scene] }), scene);
-  assert.equal(matrix[5], 0.25); // the height axis, which no turn moves
+  // Turned -90 about the up axis, so the scale sits off the diagonal.
+  assert.equal(Math.abs(matrix[8]), 0.25);
 });
 
 test("normalizing a scene centres it and scales its footprint to one unit", () => {
@@ -223,27 +235,8 @@ test("normalizing turns a model so its nose points along +X", () => {
   assertClose(transformPoint(matrix, [11, 0, 10]), [0, 0, -0.125]);
 });
 
-test("the tail share runs along the normalised fuselage", () => {
-  assert.equal(modelTailShareFor({ x: 1, z: 0.78 }), 0.45);
-});
-
-// Where each model's nose points in its own file, from the mapping notes.
-const NOSE_IN_FILE: Record<AircraftModelKey, Vec3> = {
-  b737: [0, 0, -1],
-  narrowbody: [0, 0, -1],
-  generic: [0, 0, -1],
-  "widebody-2eng": [0, 0, -1],
-  "widebody-4eng": [0, 0, -1],
-  a380: [0, 0, -1],
-  "regional-jet": [0, 0, -1],
-  bizjet: [0, 0, -1],
-  helicopter: [0, 0, -1],
-  glider: [0, 0, -1],
-  fighter: [0, 0, -1],
-  turboprop: [0, 0, -1],
-  "light-prop": [0, 0, -1],
-  drone: [0, 0, -1],
-};
+// Every model of ours is made with the nose along -Z (tools/models).
+const NOSE_IN_FILE: Vec3 = [0, 0, -1];
 
 test("every model climbs nose up and banks wing down along its track", () => {
   for (const key of ALL_MODEL_KEYS) {
@@ -260,7 +253,7 @@ test("every model climbs nose up and banks wing down along its track", () => {
       },
       modelNoseTurn(key),
     );
-    const nose = NOSE_IN_FILE[key];
+    const nose = NOSE_IN_FILE;
     // glTF is Y-up, so the right wing is the nose crossed with up.
     const rightWing: Vec3 = [-nose[2], 0, nose[0]];
     const place = (vector: Vec3, orientation: [number, number, number]) =>
@@ -281,4 +274,66 @@ test("every model climbs nose up and banks wing down along its track", () => {
     assert.ok(place(rightWing, turningRight)[2] < -0.34, `${key} banks`);
     assert.ok(Math.abs(place(nose, turningRight)[2]) < 1e-9, `${key} nose`);
   }
+});
+
+test("the first person aircraft is drawn solid, in metres around itself", () => {
+  const flight = makeNarrowbodyFlight();
+  const params = narrowbodyParams(new Map());
+  const [layer] = buildFollowedAircraftLayer(flight, params);
+  const getPosition = layer.props.getPosition as unknown as (
+    d: FlightState,
+  ) => number[];
+  const getColor = layer.props.getColor as unknown as (
+    d: FlightState,
+  ) => number[];
+
+  assert.equal(layer.props.coordinateSystem, "meter-offsets");
+  assert.deepEqual(layer.props.coordinateOrigin, [8.1, 50.0, 0]);
+  assert.deepEqual(getPosition(flight), [0, 0, 1040]);
+  assert.equal(getColor(flight)[3], 255);
+
+  // On the sphere deck has no such offsets, so it is placed in degrees.
+  const [onSphere] = buildFollowedAircraftLayer(flight, {
+    ...params,
+    onSphere: true,
+  });
+  const sphereLayerPosition = onSphere.props.getPosition as unknown as (
+    d: FlightState,
+  ) => number[];
+  assert.notEqual(onSphere.props.coordinateSystem, "meter-offsets");
+  assert.deepEqual(sphereLayerPosition(flight), [8.1, 50.0, 1040]);
+});
+
+test("the traffic keeps its see-through colour, placed in degrees", () => {
+  const flight = makeNarrowbodyFlight();
+  const params: AircraftLayerParams = {
+    ...narrowbodyParams(new Map()),
+    defaultColor: [255, 255, 255, 200],
+  };
+  const traffic = buildAircraftModelLayers(params).find(
+    (layer) => layer.props.id === "flight-aircraft-narrowbody",
+  )!;
+  const [followed] = buildFollowedAircraftLayer(flight, params);
+  const alpha = (layer: typeof traffic) =>
+    (layer.props.getColor as unknown as (d: FlightState) => number[])(
+      flight,
+    )[3];
+
+  assert.equal(alpha(traffic), 200);
+  assert.equal(alpha(followed), 255);
+  assert.notEqual(traffic.props.coordinateSystem, "meter-offsets");
+});
+
+test("aircraft on imagery are layers of their own, so deck lights them afresh", () => {
+  const params = narrowbodyParams(new Map());
+  const lit = buildAircraftModelLayers(params);
+  const flat = buildAircraftModelLayers({ ...params, onImagery: true });
+  const lighting = new Map<string, unknown>();
+  for (const layer of [...lit, ...flat]) {
+    const known = lighting.get(layer.props.id);
+    assert.ok(known === undefined || known === layer.props._lighting, layer.props.id);
+    lighting.set(layer.props.id, layer.props._lighting);
+  }
+  assert.ok(lit.every((layer) => layer.props._lighting === "pbr"));
+  assert.ok(flat.every((layer) => layer.props._lighting === "flat"));
 });

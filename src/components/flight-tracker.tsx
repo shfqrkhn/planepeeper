@@ -10,6 +10,7 @@ import {
   type CSSProperties,
 } from "react";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { SHEET_IN, SHEET_OUT } from "@/lib/motion";
 import dynamic from "next/dynamic";
 import { useTheme } from "@wrksz/themes/client";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -35,7 +36,6 @@ const ControlPanel = dynamic(() =>
   import("@/components/ui/control-panel").then((mod) => mod.ControlPanel),
 );
 import {
-  AERIS_LEFT_SIDEBAR_OVERLAP_PX,
   AERIS_LEFT_SIDEBAR_WIDTH,
   AerisLeftSidebar,
   type AerisLeftPanel,
@@ -56,7 +56,7 @@ const AirportInfoCard = dynamic(() =>
 import { Brand, GitHubBadge } from "@/components/flight-tracker-brand";
 import {
   SettingsProvider,
-  trailCeilingMeters,
+  flightLayerSettings,
   useSettings,
 } from "@/hooks/use-settings";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -72,7 +72,10 @@ import type { MapStyle } from "@/lib/map-styles";
 import { basemapFor, isCartoStyle } from "@/lib/basemap-fallback";
 import type { City } from "@/lib/cities";
 import type { FlightState } from "@/lib/opensky";
-import type { FpvDrawnPosition } from "@/components/map/flight-layer-constants";
+import type {
+  FpvDrawnPosition,
+  MoveCamera,
+} from "@/components/map/flight-layer-constants";
 
 import { fetchFlightByHex, fetchFlightByCallsign } from "@/lib/flight-api";
 import { searchFlightsGlobal } from "@/lib/search-flight-client";
@@ -137,6 +140,11 @@ function FlightTrackerInner({
   // Where the first person aircraft is drawn, shared from the flight
   // layers to the camera that follows it.
   const fpvDrawnRef = useRef<FpvDrawnPosition | null>(null);
+  // The first person camera's move, which the flight layers make each time
+  // they place the aircraft, so the two change in the same frame.
+  const fpvCameraRef = useRef<MoveCamera | null>(null);
+  // Where the followed aircraft is drawn, for the camera that centres it.
+  const followDrawnRef = useRef<FpvDrawnPosition | null>(null);
   const [styleOverride, setStyleOverride] = useState<MapStyle | undefined>();
   const [selectedIcao24, setSelectedIcao24] = useState<string | null>(null);
   const [followIcao24, setFollowIcao24] = useState<string | null>(null);
@@ -231,11 +239,15 @@ function FlightTrackerInner({
     saveMapStyle(style);
   }, []);
 
-  const { flights, loading, rateLimited, retryIn, source, empty } = useFlights(
-    activeCity,
-    fpvIcao24,
-    fpvSeedCenter,
-  );
+  // Following belongs to the open card: once that aircraft is no longer
+  // the one open, the camera stops following it.
+  const followingIcao24 =
+    followIcao24 !== null && followIcao24 === selectedIcao24
+      ? followIcao24
+      : null;
+
+  const { flights, loading, rateLimited, retryIn, source, empty, shownSource } =
+    useFlights(activeCity, fpvIcao24, fpvSeedCenter, followingIcao24);
 
   // Both the airspace and weather radar overlays are scoped to ~2×
   // the flight fetch radius so we don't pull tiles for the entire
@@ -370,6 +382,7 @@ function FlightTrackerInner({
     pendingFpvRef,
     fpvIcao24,
     fpvFlight,
+    fpvDrawnRef,
     followIcao24,
     followFlight,
     selectedIcao24,
@@ -413,6 +426,7 @@ function FlightTrackerInner({
     (icao24: string) => {
       const nextIcao24 = selectedIcao24 === icao24 ? null : icao24;
       setSelectedIcao24(nextIcao24);
+      setFollowIcao24(null);
       if (nextIcao24) {
         const nextFlight = displayFlightMap.get(nextIcao24);
         if (nextFlight) setSelectionSeed(nextFlight);
@@ -438,6 +452,13 @@ function FlightTrackerInner({
       if (fpvIcao24) return;
       lookupAbortRef.current?.abort();
       lookupAbortRef.current = null;
+      setFollowIcao24(null);
+      // While following, a tap on the map or on the followed aircraft only
+      // stops the follow, and its card comes back; another aircraft opens.
+      if (followingIcao24) {
+        const tapped = info?.object?.icao24.toLowerCase() ?? null;
+        if (tapped === null || tapped === followingIcao24) return;
+      }
       if (info?.object) {
         const icao24 = info.object.icao24.toLowerCase();
         const nextIcao24 = selectedIcao24 === icao24 ? null : icao24;
@@ -452,7 +473,7 @@ function FlightTrackerInner({
         setLeftPanel(null);
       }
     },
-    [fpvIcao24, isMobile, selectedIcao24],
+    [followingIcao24, fpvIcao24, isMobile, selectedIcao24],
   );
 
   const handleDeselectFlight = useCallback(() => {
@@ -462,6 +483,7 @@ function FlightTrackerInner({
     }
     setLeftPanel((panel) => (panel?.kind === "flight" ? null : panel));
     setSelectedIcao24(null);
+    setFollowIcao24(null);
   }, [endFpv, fpvIcao24]);
 
   const enterFpv = useCallback(
@@ -486,6 +508,28 @@ function FlightTrackerInner({
 
   const handleExitFpv = useCallback(() => endFpv("exited"), [endFpv]);
 
+  // Follow keeps the open aircraft centred where it is drawn. Pressing it
+  // again, closing the card or dragging the map ends it. From first person
+  // it leaves the cockpit and follows the same aircraft.
+  const toggleFollow = useCallback(
+    (icao24: string) => {
+      const target = icao24.toLowerCase();
+      if (followIcao24 === target) {
+        setFollowIcao24(null);
+        return;
+      }
+      const flight = displayFlightMap.get(target);
+      if (flight && (flight.longitude == null || flight.latitude == null)) {
+        return;
+      }
+      if (fpvIcao24) endFpv("exited");
+      setFollowIcao24(target);
+    },
+    [displayFlightMap, endFpv, followIcao24, fpvIcao24],
+  );
+
+  const handleFollowEnd = useCallback(() => setFollowIcao24(null), []);
+
   const handleToggleFpv = useCallback(
     (icao24: string) => {
       if (fpvIcao24 === icao24.toLowerCase()) handleExitFpv();
@@ -499,6 +543,7 @@ function FlightTrackerInner({
   }, []);
 
   const handleResetView = useCallback(() => {
+    setFollowIcao24(null);
     window.dispatchEvent(
       new CustomEvent("aeris:reset-view", {
         detail: { center: activeCity.coordinates },
@@ -523,6 +568,7 @@ function FlightTrackerInner({
         e as CustomEvent<{ coordinates: [number, number] }>
       ).detail;
       setUserLocation(coordinates);
+      setFollowIcao24(null);
       const [lng, lat] = coordinates;
       const nearest = findNearestAirport(lat, lng, 250);
       if (nearest) {
@@ -545,6 +591,10 @@ function FlightTrackerInner({
     update("autoOrbit", !settings.autoOrbit);
   }, [settings.autoOrbit, update]);
 
+  const handleToggleTrails = useCallback(() => {
+    update("showTrails", !settings.showTrails);
+  }, [settings.showTrails, update]);
+
   const handleOpenSearch = useCallback(() => {
     window.dispatchEvent(new CustomEvent("aeris:open-search"));
   }, []);
@@ -558,6 +608,28 @@ function FlightTrackerInner({
     else if (selectedIcao24) enterFpv(selectedIcao24);
   }, [enterFpv, fpvIcao24, handleExitFpv, selectedIcao24]);
 
+  // F follows the aircraft whose card is showing, stops a follow, or leaves
+  // first person to follow the same aircraft.
+  const handleToggleFollowKey = useCallback(() => {
+    if (fpvIcao24) {
+      toggleFollow(fpvIcao24);
+      return;
+    }
+    if (followingIcao24) {
+      setFollowIcao24(null);
+      return;
+    }
+    const cardShowing = isMobile || leftPanel?.kind === "flight";
+    if (selectedIcao24 && cardShowing) toggleFollow(selectedIcao24);
+  }, [
+    followingIcao24,
+    fpvIcao24,
+    isMobile,
+    leftPanel,
+    selectedIcao24,
+    toggleFollow,
+  ]);
+
   const handleShortcutDeselect = useCallback(() => {
     if (fpvIcao24) {
       handleExitFpv();
@@ -565,6 +637,7 @@ function FlightTrackerInner({
     }
     if (leftPanel) {
       setLeftPanel(null);
+      setFollowIcao24(null);
       restoreMapFocus();
       return;
     }
@@ -715,12 +788,17 @@ function FlightTrackerInner({
     onToggleHelp: handleToggleHelp,
     onDeselect: handleShortcutDeselect,
     onToggleFpv: handleToggleFpvKey,
+    onToggleFollow: handleToggleFollowKey,
     onToggleAtc: handleToggleAtc,
+    onToggleTrails: handleToggleTrails,
     isFpv: fpvIcao24 !== null,
   });
 
   // Whether to show the mobile bottom sheet flight card
-  const showMobileFlightCard = isMobile && !fpvIcao24 && !!displayFlight;
+  // The phone card covers most of the map, so it steps aside while
+  // following and comes back when the follow ends.
+  const showMobileFlightCard =
+    isMobile && !fpvIcao24 && !followingIcao24 && !!displayFlight;
   // Whether to show the mobile airport bottom sheet
   const showMobileAirportCard =
     isMobile && !fpvIcao24 && !displayFlight && airportBoard.isActive;
@@ -765,7 +843,7 @@ function FlightTrackerInner({
   const leftPanelInset =
     leftPanelInsetPx > 0
       ? `${leftPanelInsetPx}px`
-      : `calc(${AERIS_LEFT_SIDEBAR_WIDTH} - ${AERIS_LEFT_SIDEBAR_OVERLAP_PX}px)`;
+      : AERIS_LEFT_SIDEBAR_WIDTH;
   const desktopPanelStyle = {
     "--panel-duration": `${MAP_PANEL_TRANSITION_MS}ms`,
     "--panel-ease": MAP_PANEL_EASE_CSS,
@@ -799,10 +877,13 @@ function FlightTrackerInner({
           <CameraController
             city={activeCity}
             shownCityId={graphics.view?.cityId}
-            followFlight={followFlight}
+            followIcao24={fpvIcao24 ? null : followingIcao24}
+            followDrawnRef={followDrawnRef}
+            onFollowEnd={handleFollowEnd}
             fpvIcao24={fpvIcao24}
             fpvFlight={fpvFlight}
             fpvDrawnRef={fpvDrawnRef}
+            fpvCameraRef={fpvCameraRef}
             panelCamera={panelCamera}
           />
           {!fpvIcao24 && (
@@ -831,16 +912,14 @@ function FlightTrackerInner({
             trails={trailState.trails}
             onClick={handleClick}
             selectedIcao24={fpvIcao24 ?? selectedIcao24}
-            showTrails={settings.showTrails}
-            trailThickness={settings.trailThickness}
-            trailMinutes={settings.trailMinutes}
-            trailCeilingMeters={trailCeilingMeters(settings)}
-            showShadows={settings.showShadows}
-            showAltitudeColors={settings.showAltitudeColors}
-            altitudeDisplayMode={settings.altitudeDisplayMode}
-            globeMode={settings.globeMode}
+            {...flightLayerSettings(settings)}
             fpvIcao24={fpvIcao24}
             fpvDrawnRef={fpvDrawnRef}
+            fpvCameraRef={fpvCameraRef}
+            followIcao24={followingIcao24}
+            followDrawnRef={followDrawnRef}
+            isDark={mapStyle.dark}
+            onImagery={mapStyle.imagery === true}
           />
         </MapView>
       </div>
@@ -860,11 +939,14 @@ function FlightTrackerInner({
             leftPanel={leftPanel}
             onClose={() => {
               setLeftPanel(null);
+              setFollowIcao24(null);
               restoreMapFocus();
             }}
             displayFlight={displayFlight}
             onCloseFlight={handleDeselectFlight}
             onToggleFpv={handleToggleFpv}
+            followingIcao24={followingIcao24}
+            onToggleFollow={toggleFollow}
             airportBoard={airportBoard}
             onSelectAirportFlight={handleAirportBoardSelect}
             selectedIcao24={selectedIcao24}
@@ -942,7 +1024,7 @@ function FlightTrackerInner({
 
         {!fpvIcao24 && (
           <div
-            className={`pointer-events-none absolute bottom-0 right-3 mb-3 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4 sm:mb-0 ${process.env.NEXT_PUBLIC_SINGLE === "1" ? "max-sm:pb-7" : ""}`}
+            className={`pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] right-3 mb-3 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4 sm:mb-0 ${process.env.NEXT_PUBLIC_SINGLE === "1" ? "max-sm:pb-7" : ""}`}
           >
             <MapControlsFold small={smallScreen}>
               {smallScreen && (
@@ -954,7 +1036,7 @@ function FlightTrackerInner({
                 <CameraControls />
               </div>
               <div className="pointer-events-auto">
-                <AltitudeLegend />
+                <AltitudeLegend dark={mapStyle.dark} />
               </div>
             </MapControlsFold>
             {/* On a phone the credit goes on top, so folding it moves nothing. */}
@@ -965,7 +1047,8 @@ function FlightTrackerInner({
                 cartoLost={mapLost}
                 styleId={mapStyle.id}
                 showAirspace={showAirspace}
-                showRadar={settings.showWeatherRadar}
+                showWeatherRadar={settings.showWeatherRadar}
+                flightSource={shownSource}
               />
             </div>
           </div>
@@ -978,7 +1061,8 @@ function FlightTrackerInner({
               cartoLost={mapLost}
               styleId={mapStyle.id}
               showAirspace={showAirspace}
-              showRadar={settings.showWeatherRadar}
+              showWeatherRadar={settings.showWeatherRadar}
+              flightSource={shownSource}
             />
           </div>
         )}
@@ -991,13 +1075,8 @@ function FlightTrackerInner({
               className="pointer-events-auto fixed inset-x-0 bottom-0 z-50 px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]"
               initial={{ y: "100%", opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{
-                type: "spring",
-                stiffness: 400,
-                damping: 35,
-                mass: 0.8,
-              }}
+              exit={{ y: "100%", opacity: 0, transition: SHEET_OUT }}
+              transition={SHEET_IN}
               drag="y"
               dragListener={false}
               dragControls={flightSheetDrag}
@@ -1013,6 +1092,7 @@ function FlightTrackerInner({
                 flight={displayFlight}
                 onClose={handleDeselectFlight}
                 onToggleFpv={handleToggleFpv}
+                onToggleFollow={toggleFollow}
                 onGrab={(event) => flightSheetDrag.start(event)}
               />
             </motion.div>

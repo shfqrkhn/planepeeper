@@ -70,6 +70,9 @@ scripts/heap-analysis/
 .idea/
 
 
+# Flightradar24 model sources, fetched by tools/optimize-models.ts
+tools/models/.cache/
+
 # single-file build output
 /dist
 

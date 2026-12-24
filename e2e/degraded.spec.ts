@@ -68,7 +68,7 @@ test("degraded: radar pictures that fail are named too", async ({ page }) => {
   const noErrors = watchErrors(page);
   await mockFeed(page);
   await page.route(/api\.rainviewer\.com/, (route) =>
-    route.fulfill({ headers: CORS, json: { radar: { past: [{ time: 1_700_000_000 }] } } }),
+    route.fulfill({ headers: CORS, json: { radar: { past: [{ time: 1_700_000_000, path: "/v2/radar/0123456789ab" }] } } }),
   );
   await page.route(/tilecache\.rainviewer\.com/, (route) => route.abort());
   await open(page);
@@ -98,7 +98,7 @@ test("degraded: opened with no map service, the map comes back with the network"
 test("degraded: the weather radar is credited with a link while it shows", async ({ page }) => {
   await mockFeed(page);
   await page.route(/api\.rainviewer\.com/, (route) =>
-    route.fulfill({ headers: CORS, json: { radar: { past: [{ time: 1_700_000_000 }] } } }),
+    route.fulfill({ headers: CORS, json: { radar: { past: [{ time: 1_700_000_000, path: "/v2/radar/0123456789ab" }] } } }),
   );
   await open(page);
   const radar = page.getByRole("switch", { name: /Weather radar/ });

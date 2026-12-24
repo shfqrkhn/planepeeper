@@ -34,7 +34,8 @@ export function policy(scripts) {
   return [
     "default-src 'none'",
     `script-src ${hashes.join(" ")}`,
-    "worker-src blob:",
+    // Opened from disk, the map has to start its worker from a data: URL.
+    "worker-src blob: data:",
     // React and the map set style attributes.
     "style-src 'unsafe-inline'",
     `img-src data: blob: ${hosts}`,
