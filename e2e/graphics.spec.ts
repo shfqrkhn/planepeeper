@@ -84,6 +84,8 @@ for (const which of ["map", "aircraft", "both"] as const) {
       await moveCamera(page);
       expect(closest(tiles).zoom).toBeGreaterThan(start);
     }).toPass({ timeout: 30_000 });
+    // The closer tiles are asked for after the zoom ends: wait for them all.
+    await settled(page, tiles);
     const before = closest(tiles);
     const asked = feeds.asked.length;
     const drawnAt = tiles.length;

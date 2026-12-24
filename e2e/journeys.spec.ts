@@ -203,7 +203,8 @@ test("sideways, the side panel's close button covers no words of the aircraft", 
 });
 
 test("journeys: the airport card links to the weather there", async ({ page }) => {
-  await mockFeed(page);
+  // One aircraft, well north of the dot: a tap on an aircraft over it is its own.
+  await mockFeed(page, { sky: [{ ...SKY[0], dlat: 0.2 }] });
   await open(page);
   // The city's airport dot is in the middle of the view.
   const card = page.getByRole("region", { name: "Airport details" });
