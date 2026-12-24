@@ -134,15 +134,17 @@ export function searchLocalLocations(query: string, limit = 10): LocalSearchResu
     };
   }
 
+  const airportHits = searchAirports(q, limit);
   const featured = CITIES.filter(
     (c) =>
       c.name.toLowerCase().includes(q) ||
       c.iata.toLowerCase().includes(q) ||
-      c.country.toLowerCase().includes(q),
+      c.country.toLowerCase().includes(q) ||
+      airportHits.some((airport) => airport.iata === c.iata),
   ).map(cityToLocation);
 
   const featuredIatas = new Set(CITIES.map((c) => c.iata));
-  const airports = searchAirports(q, limit)
+  const airports = airportHits
     .filter((a) => !featuredIatas.has(a.iata))
     .map(airportToLocation);
 
@@ -226,11 +228,9 @@ export function locationToCity(loc: SearchLocation): City {
     id: loc.id,
     name: loc.name,
     country: loc.countryCode || loc.country || "",
-    // Use 3-letter code if available, otherwise derive from name or use placeholder
-    iata:
-      loc.code.length === 3
-        ? loc.code.toUpperCase()
-        : loc.code.toUpperCase().padEnd(3, "X").slice(0, 3),
+    // Places keep an empty code. Padding a country code made Canada "CAX",
+    // which is Carlisle airport, so a town bookmark opened the wrong field.
+    iata: loc.source === "place" || loc.code.length !== 3 ? "" : loc.code.toUpperCase(),
     coordinates: loc.coordinates,
     radius: 2.49,
   };

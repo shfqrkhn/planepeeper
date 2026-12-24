@@ -28,6 +28,9 @@ import { CountryFlag } from "@/components/ui/country-flag";
 import { positionSourceLabel } from "@/lib/aircraft-sidebar";
 import { AirlineLogo } from "@/components/ui/airline-logo";
 import { SearchNotice } from "@/components/ui/feed-notice";
+import { StatusPageLink } from "@/components/ui/status-page-link";
+import { syncCallToUrl } from "@/components/flight-tracker-utils";
+import { formatUsualRoute, lookupUsualRoute } from "@/lib/usual-route";
 import { searchFlightsGlobal } from "@/lib/search-flight-client";
 import { liveFlightResults } from "@/lib/flight-search-results";
 import {
@@ -148,6 +151,7 @@ export function SearchContent({
   const [query, setQuery] = useState("");
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [missIdent, setMissIdent] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Async location state
@@ -299,6 +303,7 @@ export function SearchContent({
     if (!query.trim() || lookupBusy) return;
     setLookupBusy(true);
     setLookupError(null);
+    setMissIdent(null);
     try {
       // Prefer using an already-found ICAO24 so we avoid re-querying with a
       // raw string that might be misclassified (e.g. "IX2680" looks like hex).
@@ -311,8 +316,14 @@ export function SearchContent({
             `No flight found for ICAO24 ${query.trim().toUpperCase()} right now`,
           );
         } else if (looksLikeFlightNumber) {
+          const ident = query.trim().toUpperCase();
+          setMissIdent(ident);
+          syncCallToUrl(ident);
+          const route = formatUsualRoute(await lookupUsualRoute(ident));
           setLookupError(
-            `No live flight match found for ${query.trim().toUpperCase()} right now. The aircraft may be on the ground or out of coverage.`,
+            route
+              ? `${ident} is not in the air yet, or is out of coverage. Usual route ${route}.`
+              : `No live flight match found for ${ident} right now. The aircraft may be on the ground or out of coverage.`,
           );
         } else {
           setLookupError(
@@ -351,6 +362,7 @@ export function SearchContent({
 
       setLookupBusy(true);
       setLookupError(null);
+      setMissIdent(null);
       try {
         const found = await onLookupFlight(icao24);
         if (!found) setLookupError("Unable to open the selected flight");
@@ -367,6 +379,7 @@ export function SearchContent({
   const changeQuery = useCallback((value: string) => {
     setQuery(value);
     setLookupError(null);
+    setMissIdent(null);
     const trimmed = value.trim();
     // The single-file build asks only when told to, so typing drops the last answer.
     if (onSubmitOnly) setSubmitted("");
@@ -584,9 +597,12 @@ export function SearchContent({
       {/* ── Error banner ──────────────────────────────────────────── */}
       {(lookupError ||
         (mode === "flights" && unansweredQuery === query.trim())) && (
-        <p className="mx-5 mb-3 text-small text-warning" role="alert">
-          {lookupError ?? NO_ANSWER}
-        </p>
+        <div className="mx-5 mb-3" role="alert">
+          <p className="text-small text-warning">
+            {lookupError ?? NO_ANSWER}
+          </p>
+          <StatusPageLink ident={missIdent} />
+        </div>
       )}
 
       {mode !== "locations" && <SearchNotice />}

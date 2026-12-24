@@ -17,6 +17,10 @@ Changed from Aeris since December 2026.
   The page holds no key. A visitor's stays in their browser (IndexedDB, not `localStorage`) and is sent only
   to FreeFlightMap, in a header.
 - An airport card links to its forecast in [DrizzleDiva](https://shfqrkhn.github.io/apps/drizzlediva-weather/).
+- The address is the bookmark: `?city=yyz` (or ICAO `?city=cyyz`) opens that airport, `?at=43.65,-79.38` a saved place,
+  `?hex=c07c4a` a selected aircraft, `?fpv=c07c4a` first person, and `?call=AC123` a flight-number search.
+- A selected aircraft card can open its public status page on
+  [FlightAware](https://www.flightaware.com). The map itself stays live ADS-B; delay minutes and gates stay on that page.
 - No accounts, tracking, live radio, aircraft photos or airline logos. No weather forecast; the
   latest airport weather report is shown.
 - Opening an aircraft looks up its route in
@@ -58,6 +62,10 @@ AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (Abo
 ## Versions
 
 The number is the Aeris version the build started from, then our own count.
+
+### 0.9.0-single.4
+
+The address keeps the airport or place while an aircraft is selected. `?hex=` reopens that aircraft, `?call=` repeats a flight-number search, and `?city=` opens the airport card. Ticket numbers sit beside radio callsigns. A phone Follow bar stays up, and a card stays if the aircraft drops off the feed. A live search miss can show the usual route and a FlightAware status link.
 
 ### 0.9.0-single.3
 

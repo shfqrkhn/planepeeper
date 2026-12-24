@@ -42,6 +42,51 @@ async function knowRoute(page: Page) {
   );
 }
 
+test("journeys: ?city= opens the airport card, and ICAO is rewritten", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH + "?city=ksfo");
+  await expect(page.getByRole("region", { name: "Airport details" })).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => page.url()).toContain("city=sfo");
+});
+
+test("journeys: selecting a flight keeps the airport and writes hex", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH + "?city=sfo");
+  await expect(count(page)).toHaveText("4", { timeout: 20_000 });
+  await select(page, "TST101");
+  await expect.poll(() => page.url()).toContain("hex=a00001");
+  expect(page.url()).toContain("city=sfo");
+  await expect(page.getByText("TST101").first()).toBeVisible();
+});
+
+test("journeys: ?hex= reopens the aircraft card without first person", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH + "?city=sfo&hex=a00001");
+  await expect(page.getByText("TST101").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Exit first person view" })).toHaveCount(0);
+  expect(page.url()).toContain("hex=a00001");
+});
+
+test("journeys: phone Follow keeps a thin bar", async ({ page }) => {
+  await mockFeed(page);
+  await open(page);
+  await select(page, "TST101");
+  await page.getByRole("button", { name: "Follow aircraft" }).click();
+  await expect(page.getByText(/Following TST101/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop following" })).toBeVisible();
+});
+
+test("journeys: a lost aircraft keeps its last card", async ({ page }) => {
+  test.setTimeout(90_000);
+  const feeds = await mockFeed(page);
+  await open(page);
+  await select(page, "TST101");
+  await expect(page.getByText("TST101").first()).toBeVisible();
+  feeds.sky = SKY.filter((craft) => craft.hex !== "a00001");
+  await expect(page.getByText("No longer receiving this aircraft")).toBeVisible({ timeout: 50_000 });
+  await expect(page.getByText("TST101").first()).toBeVisible();
+});
+
 test("journeys: search, select, route, first person and back", async ({ page }) => {
   const noErrors = watchErrors(page);
   await mockFeed(page);

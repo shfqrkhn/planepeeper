@@ -1,6 +1,6 @@
 import type { City } from "./cities";
 import { CITIES } from "./cities";
-import { airportToCity, findByIata } from "./airports";
+import { airportToCity, findAirportByIcao, findByIata } from "./airports";
 
 type CitySearchParams =
   | string
@@ -47,7 +47,7 @@ export function findCityByCode(code: string): City | null {
   );
   if (preset) return preset;
 
-  const airport = findByIata(upper);
+  const airport = findByIata(upper) ?? findAirportByIcao(upper);
   return airport ? airportToCity(airport) : null;
 }
 

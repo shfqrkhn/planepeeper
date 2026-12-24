@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import type { BoardFlight } from "@/hooks/use-airport-board";
 import { useSettings } from "@/hooks/use-settings";
 import { formatVerticalSpeedValue } from "@/lib/unit-formatters";
+import { formatBoardCallsign } from "@/lib/flight-labels";
 
 const ARRIVING = new Set(["Final", "Approach", "Inbound", "Descending"]);
 const DEPARTING = new Set(["Departure", "Climbing", "Outbound"]);
@@ -64,7 +65,7 @@ function FlightRow({
       }`}
     >
       <span className="min-w-0 flex-1 truncate font-mono text-small text-foreground">
-        {flight.callsign}
+        {formatBoardCallsign(flight.callsign)}
       </span>
       <span className={`shrink-0 text-label ${statusTone(flight.status)}`}>
         {flight.status}

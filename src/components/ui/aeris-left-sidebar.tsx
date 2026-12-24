@@ -41,6 +41,7 @@ type AerisLeftSidebarProps = {
   leftPanel: AerisLeftPanel | null;
   onClose: () => void;
   displayFlight: FlightState | null;
+  flightLost?: boolean;
   onCloseFlight: () => void;
   onToggleFpv: (icao24: string) => void;
   /** The aircraft the camera is following, if any. */
@@ -59,6 +60,7 @@ export function AerisLeftSidebar({
   leftPanel,
   onClose,
   displayFlight,
+  flightLost = false,
   onCloseFlight,
   onToggleFpv,
   followingIcao24,
@@ -171,6 +173,7 @@ export function AerisLeftSidebar({
             onToggleFpv={onToggleFpv}
             following={followingIcao24 === snapshot.flight.icao24}
             onToggleFollow={onToggleFollow}
+            lost={flightLost}
           />
         ) : snapshot?.kind === "airport" ? (
           <AirportInfoCard

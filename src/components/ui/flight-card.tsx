@@ -10,6 +10,8 @@ import type { FlightState } from "@/lib/opensky";
 import { isFiniteNumber } from "@/lib/opensky-parsing";
 import { headingToCardinal } from "@/lib/flight-utils";
 import { lookupAirline } from "@/lib/airlines";
+import { flightLabels } from "@/lib/flight-labels";
+import { StatusPageLink } from "@/components/ui/status-page-link";
 import { formatAirportCode } from "@/lib/route-lookup";
 import {
   formatAltitude,
@@ -39,6 +41,8 @@ type FlightCardProps = {
   /** Whether the camera is following this aircraft. */
   following?: boolean;
   onToggleFollow?: (icao24: string) => void;
+  /** The last report is kept after the feed stops sending this aircraft. */
+  lost?: boolean;
 };
 
 export function FlightCard({
@@ -46,6 +50,7 @@ export function FlightCard({
   onToggleFpv,
   following = false,
   onToggleFollow,
+  lost = false,
 }: FlightCardProps) {
   const { settings } = useSettings();
   const units = settings.unitSystem;
@@ -59,7 +64,11 @@ export function FlightCard({
     flight.provenance.contributingSources,
   );
 
-  const identity = formatAircraftIdentity(flight, details);
+  const identity = flightLabels(
+    flight.callsign,
+    formatAircraftIdentity(flight, details),
+  ).primary;
+  const radio = flightLabels(flight.callsign).secondary;
   const aircraftName = formatAircraftName(details);
   // Both lines always render, so details that arrive later (registry,
   // photo metadata) fill them in place instead of pushing content down.
@@ -92,6 +101,9 @@ export function FlightCard({
           <AirlineMark callsign={flight.callsign} airline={airline} />
           <div className="min-w-0">
             <h2 className="truncate text-title text-foreground">{identity}</h2>
+            {radio && (
+              <p className="truncate text-label text-subtle">{radio}</p>
+            )}
             <p className="truncate text-small text-muted-foreground">
               {subtitle}
             </p>
@@ -104,6 +116,12 @@ export function FlightCard({
           </div>
         </header>
 
+        {lost && (
+          <p className="mb-4 text-small text-warning" role="status">
+            No longer receiving this aircraft
+          </p>
+        )}
+
         {hasEmergencyStatus(flight.emergencyStatus) && (
           <p className="mb-4 text-small text-danger" role="status">
             Emergency: {flight.emergencyStatus}
@@ -114,6 +132,7 @@ export function FlightCard({
           routeInfo={routeInfo}
           now={flight.provenance.responseTime}
         />
+        <StatusPageLink ident={flight.callsign} />
 
         <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-y border-border py-5">
           <Fact label="Altitude" value={formatAltitude(flight.baroAltitude, units)} />

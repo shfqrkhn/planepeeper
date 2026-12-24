@@ -159,6 +159,56 @@ test("search: a place search that got no answer does not say there is no such pl
   await expect(page.getByText("No results found")).toHaveCount(0);
 });
 
+test("search: a live miss can show the usual route and a FlightAware link", async ({ page }) => {
+  await mockFeed(page);
+  await page.route(/api\.adsbdb\.com\/v0\/callsign\//, (route) => {
+    const url = route.request().url();
+    if (!url.endsWith("/ACA123") && !url.endsWith("/AC123")) {
+      return route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        status: 404,
+        json: { response: "unknown callsign" },
+      });
+    }
+    return route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        response: {
+          flightroute: {
+            callsign: "ACA123",
+            origin: {
+              icao_code: "CYYZ",
+              iata_code: "YYZ",
+              municipality: "Toronto",
+              name: "Toronto Pearson",
+              latitude: 43.68,
+              longitude: -79.63,
+            },
+            destination: {
+              icao_code: "CYVR",
+              iata_code: "YVR",
+              municipality: "Vancouver",
+              name: "Vancouver",
+              latitude: 49.19,
+              longitude: -123.18,
+            },
+          },
+        },
+      },
+    });
+  });
+  await open(page);
+  await type(page, "AC123");
+  await expect(dialog(page).getByRole("option", { name: /Search worldwide/ })).toBeVisible({ timeout: 40_000 });
+  await page.getByRole("combobox").press("Enter");
+  await expect(dialog(page).getByRole("alert")).toContainText(/not in the air yet|out of coverage/, { timeout: 40_000 });
+  await expect(dialog(page).getByRole("alert")).toContainText("YYZ");
+  const status = dialog(page).getByRole("link", { name: "Status on FlightAware" });
+  await expect(status).toHaveAttribute("href", "https://www.flightaware.com/live/flight/ACA123");
+  await expect(status).toHaveAttribute("rel", "noreferrer");
+  expect(page.url()).toContain("call=AC123");
+});
+
 test("search: a flight search that got no answer says so, not that there is no flight", async ({ page }) => {
   await mockFeed(page, { sky: [], main: () => ({ status: 500, body: {} }), backup: () => ({ status: 500, body: {} }) });
   await page.goto(SUB_PATH);

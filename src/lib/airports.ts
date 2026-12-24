@@ -90598,6 +90598,7 @@ export const AIRPORTS: Airport[] = [
 type SearchAirportEntry = {
   airport: Airport;
   iata: string;
+  icao: string;
   city: string;
   name: string;
   country: string;
@@ -90606,6 +90607,7 @@ type SearchAirportEntry = {
 const AIRPORT_SEARCH_INDEX: SearchAirportEntry[] = AIRPORTS.map((airport) => ({
   airport,
   iata: airport.iata.toLowerCase(),
+  icao: airport.icao.toLowerCase(),
   city: airport.city.toLowerCase(),
   name: airport.name.toLowerCase(),
   country: airport.country.toLowerCase(),
@@ -90655,11 +90657,11 @@ export function searchAirports(query: string, limit = 20): Airport[] {
   const contains: Airport[] = [];
 
   for (const entry of AIRPORT_SEARCH_INDEX) {
-    const { airport, iata, city, name, country } = entry;
+    const { airport, iata, icao, city, name, country } = entry;
 
-    if (iata === q) {
+    if (iata === q || icao === q) {
       if (exact.length < limit) exact.push(airport);
-    } else if (iata.startsWith(q)) {
+    } else if (iata.startsWith(q) || icao.startsWith(q)) {
       if (iataPrefix.length < limit) iataPrefix.push(airport);
     } else if (city.startsWith(q)) {
       if (cityStart.length < limit) cityStart.push(airport);

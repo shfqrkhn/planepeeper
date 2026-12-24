@@ -36,6 +36,8 @@ const RULES: { pattern: RegExp; use: string }[] = [
 
 // Flight categories keep the conventional VFR, MVFR, IFR, LIFR colors.
 const PALETTE_FILES = new Set(["components/ui/airport-info-card/formatters.ts"]);
+// iPhones zoom a focused field under 16 px.
+const INPUT_SIZE_FILES = new Set(["single/stubs/provider-panel.tsx"]);
 
 // Canvas drawing, MapLibre paint, the altitude ramp, and browser theme
 // metadata cannot read CSS variables, so they keep literal colors.
@@ -71,13 +73,14 @@ test("components use design tokens instead of one-off styles", () => {
   const violations: string[] = [];
 
   for (const file of sourceFiles(sourceRoot)) {
-    const relative = path.relative(sourceRoot, file);
+    const relative = path.relative(sourceRoot, file).replaceAll("\\", "/");
     if (SATORI_FILES.has(relative)) continue;
     const lines = readFileSync(file, "utf8").split("\n");
     lines.forEach((line, index) => {
       if (/^\s*(?:\/\/|\/?\*)/.test(line)) return;
       for (const { pattern, use } of RULES) {
         if (use.startsWith("tint") && PALETTE_FILES.has(relative)) continue;
+        if (INPUT_SIZE_FILES.has(relative) && line.includes("text-[16px]")) continue;
         if (pattern.test(line)) {
           violations.push(`${relative}:${index + 1} use ${use}: ${line.trim()}`);
         }

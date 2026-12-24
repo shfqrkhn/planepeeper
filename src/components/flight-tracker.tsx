@@ -68,6 +68,8 @@ import { useAtcStream } from "@/hooks/use-atc-stream";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { useAirportBoard } from "@/hooks/use-airport-board";
 import { MobileFlightToast } from "@/components/ui/mobile-flight-toast";
+import { FollowBar } from "@/components/ui/follow-bar";
+import { StatusPageLink } from "@/components/ui/status-page-link";
 import type { MapStyle } from "@/lib/map-styles";
 import { basemapFor, isCartoStyle } from "@/lib/basemap-fallback";
 import type { City } from "@/lib/cities";
@@ -81,6 +83,8 @@ import { fetchFlightByHex, fetchFlightByCallsign } from "@/lib/flight-api";
 import { searchFlightsGlobal } from "@/lib/search-flight-client";
 import { expandFlightQuery, flightQueryMatches } from "@/lib/airlines";
 import { findNearestAirport, airportToCity } from "@/lib/airports";
+import { findCityByCode } from "@/lib/city-routing";
+import { formatUsualRoute, lookupUsualRoute } from "@/lib/usual-route";
 import {
   computeAirspaceBounds,
   FPV_BOUNDS_SNAP_DEG,
@@ -95,7 +99,13 @@ import {
   resolveInitialCity,
   syncCityToUrl,
   syncFpvToUrl,
+  syncHexToUrl,
+  syncCallToUrl,
   resolveInitialFpv,
+  resolveInitialHex,
+  resolveInitialCall,
+  resolveInitialAirportIata,
+  canonicalizeCityQuery,
   loadMapStyle,
   saveMapStyle,
 } from "@/components/flight-tracker-utils";
@@ -160,6 +170,8 @@ function FlightTrackerInner({
   }, []);
 
   const pendingFpvRef = useRef<string | null>(resolveInitialFpv());
+  const pendingHexRef = useRef<string | null>(resolveInitialHex());
+  const pendingCallRef = useRef<string | null>(resolveInitialCall());
 
   const [fpvSeedCenter, setFpvSeedCenter] = useState<{
     lng: number;
@@ -171,6 +183,13 @@ function FlightTrackerInner({
   // the rest of it scrolls normally.
   const flightSheetDrag = useDragControls();
   const [selectedAirportIata, setSelectedAirportIata] = useState<string | null>(
+    () => resolveInitialAirportIata(),
+  );
+  const [callMiss, setCallMiss] = useState<{
+    ident: string;
+    route: string | null;
+  } | null>(null);
+  const [lastKnownFlight, setLastKnownFlight] = useState<FlightState | null>(
     null,
   );
   const [userLocation, setUserLocation] = useState<[number, number] | null>(
@@ -202,6 +221,17 @@ function FlightTrackerInner({
   }, [mapStyle.dark, setTheme]);
 
   useEffect(() => {
+    canonicalizeCityQuery();
+  }, []);
+
+  const openedInitialAirport = useRef(false);
+  useEffect(() => {
+    if (openedInitialAirport.current) return;
+    openedInitialAirport.current = true;
+    if (!isMobile && selectedAirportIata) setLeftPanel({ kind: "airport" });
+  }, [isMobile, selectedAirportIata]);
+
+  useEffect(() => {
     if (!isMobile || !leftPanel) return;
     const timeout = window.setTimeout(() => setLeftPanel(null), 0);
     return () => window.clearTimeout(timeout);
@@ -210,12 +240,15 @@ function FlightTrackerInner({
   const setActiveCity = useCallback((city: City) => {
     // Going somewhere else gives up on a shared link still being looked for.
     pendingFpvRef.current = null;
+    pendingHexRef.current = null;
+    pendingCallRef.current = null;
     setCityOverride(city);
     setSelectedIcao24(null);
     setSelectedAirportIata(null);
     setFpvIcao24(null);
     setFollowIcao24(null);
     setLeftPanel(null);
+    setCallMiss(null);
     syncCityToUrl(city);
   }, []);
 
@@ -223,6 +256,9 @@ function FlightTrackerInner({
   const handleAirportDotClick = useCallback(
     (city: City) => {
       pendingFpvRef.current = null;
+      pendingHexRef.current = null;
+      pendingCallRef.current = null;
+      setCallMiss(null);
       setCityOverride(city);
       setSelectedIcao24(null);
       setFpvIcao24(null);
@@ -330,19 +366,38 @@ function FlightTrackerInner({
   if (selectionSeed && displayFlightMap.has(selectionSeed.icao24)) {
     setSelectionSeed(null);
   }
-  const selectedMapFlight = useMemo(() => {
+  const liveSelectedFlight = useMemo(() => {
     if (!selectedIcao24) return null;
     return (
       displayFlightMap.get(selectedIcao24) ??
       (selectionSeed?.icao24 === selectedIcao24 ? selectionSeed : null)
     );
   }, [selectedIcao24, displayFlightMap, selectionSeed]);
-  const selectedFlight = useSelectedAircraft(selectedMapFlight);
+  const selectedFlightLive = useSelectedAircraft(liveSelectedFlight);
+  if (
+    selectedFlightLive &&
+    lastKnownFlight !== selectedFlightLive &&
+    selectedFlightLive.icao24 === selectedIcao24
+  ) {
+    setLastKnownFlight(selectedFlightLive);
+  }
+  if (!selectedIcao24 && lastKnownFlight) {
+    setLastKnownFlight(null);
+  }
+  const selectedFlight =
+    selectedFlightLive ??
+    (lastKnownFlight?.icao24 === selectedIcao24 ? lastKnownFlight : null);
+  const flightLost = Boolean(
+    selectedIcao24 && !liveSelectedFlight && selectedFlight,
+  );
 
   const followFlight = useMemo(() => {
     if (!followIcao24) return null;
-    return displayFlightMap.get(followIcao24) ?? null;
-  }, [followIcao24, displayFlightMap]);
+    return (
+      displayFlightMap.get(followIcao24) ??
+      (lastKnownFlight?.icao24 === followIcao24 ? lastKnownFlight : null)
+    );
+  }, [followIcao24, displayFlightMap, lastKnownFlight]);
 
   const fpvFlight = useMemo(() => {
     if (!fpvIcao24) return null;
@@ -354,6 +409,12 @@ function FlightTrackerInner({
     if (!fpvIcao24 && pendingFpvRef.current) return;
     syncFpvToUrl(fpvIcao24, activeCity);
   }, [fpvIcao24, activeCity]);
+
+  useEffect(() => {
+    if (fpvIcao24 || pendingFpvRef.current || pendingHexRef.current) return;
+    if (pendingCallRef.current || callMiss) return;
+    syncHexToUrl(selectedIcao24);
+  }, [callMiss, fpvIcao24, selectedIcao24]);
 
   // Ends FPV however it ends; the camera always pulls back out to the
   // aircraft. Leaving deliberately keeps it selected with its card open on
@@ -657,6 +718,7 @@ function FlightTrackerInner({
       setSelectionSeed(f);
       setFollowIcao24(null);
       setSelectedAirportIata(null);
+      setCallMiss(null);
       if (
         startFpv &&
         !f.onGround &&
@@ -675,10 +737,12 @@ function FlightTrackerInner({
 
   const handleSelectFlight = useCallback(
     (flight: FlightState) => {
+      pendingHexRef.current = null;
+      pendingCallRef.current = null;
+      setCallMiss(null);
       const focusCity = cityFromFlight(flight);
       if (focusCity) {
         setCityOverride(focusCity);
-        syncCityToUrl(focusCity);
       }
       setSelectedAirportIata(null);
       selectFlight(flight);
@@ -701,6 +765,9 @@ function FlightTrackerInner({
         null;
 
       if (localMatch) {
+        pendingHexRef.current = null;
+        pendingCallRef.current = null;
+        setCallMiss(null);
         selectFlight(localMatch, startFpv);
         return true;
       }
@@ -766,9 +833,11 @@ function FlightTrackerInner({
         const focusCity = cityFromFlight(result.flight);
         if (focusCity) {
           setCityOverride(focusCity);
-          syncCityToUrl(focusCity);
         }
 
+        pendingHexRef.current = null;
+        pendingCallRef.current = null;
+        setCallMiss(null);
         selectFlight(result.flight, startFpv);
         return true;
       } catch (err) {
@@ -778,6 +847,86 @@ function FlightTrackerInner({
       }
     },
     [displayFlights, displayFlightMap, selectFlight],
+  );
+
+  const lookupFlightRef = useRef(handleLookupFlight);
+  lookupFlightRef.current = handleLookupFlight;
+
+  const hexLookupDoneRef = useRef(false);
+  useEffect(() => {
+    const pending = pendingHexRef.current;
+    if (!pending || fpvIcao24 || selectedIcao24) return;
+
+    const match = displayFlights.find(
+      (flight) => flight.icao24.toLowerCase() === pending,
+    );
+    if (match) {
+      pendingHexRef.current = null;
+      selectFlight(match);
+      return;
+    }
+
+    if (!hexLookupDoneRef.current && (displayFlights.length > 0 || empty)) {
+      hexLookupDoneRef.current = true;
+      const controller = new AbortController();
+      fetchFlightByHex(pending, controller.signal)
+        .then((result) => {
+          if (pendingHexRef.current !== pending) return;
+          if (result.flight) {
+            const focusCity = cityFromFlight(result.flight);
+            if (focusCity) setCityOverride(focusCity);
+            pendingHexRef.current = null;
+            selectFlight(result.flight);
+          } else {
+            pendingHexRef.current = null;
+            reportLinkMissing();
+            syncHexToUrl(null);
+          }
+        })
+        .catch(() => {
+          if (pendingHexRef.current !== pending) return;
+          hexLookupDoneRef.current = false;
+        });
+    }
+  }, [
+    displayFlights,
+    empty,
+    fpvIcao24,
+    reportLinkMissing,
+    selectFlight,
+    selectedIcao24,
+  ]);
+
+  useEffect(() => {
+    const pending = pendingCallRef.current;
+    if (!pending) return;
+    void lookupFlightRef
+      .current(pending)
+      .then(async (found) => {
+        if (pendingCallRef.current !== pending) return;
+        pendingCallRef.current = null;
+        if (found) return;
+        const route = formatUsualRoute(await lookupUsualRoute(pending));
+        setCallMiss({ ident: pending, route });
+        syncCallToUrl(pending);
+      })
+      .catch(() => {
+        if (pendingCallRef.current !== pending) return;
+        pendingCallRef.current = null;
+        setCallMiss({ ident: pending, route: null });
+        syncCallToUrl(pending);
+      });
+  }, []);
+
+  const handleSelectLocation = useCallback(
+    (city: City) => {
+      if (city.iata && findCityByCode(city.iata)) {
+        handleAirportDotClick(city);
+        return;
+      }
+      setActiveCity(city);
+    },
+    [handleAirportDotClick, setActiveCity],
   );
 
   useKeyboardShortcuts({
@@ -943,6 +1092,7 @@ function FlightTrackerInner({
               restoreMapFocus();
             }}
             displayFlight={displayFlight}
+            flightLost={flightLost}
             onCloseFlight={handleDeselectFlight}
             onToggleFpv={handleToggleFpv}
             followingIcao24={followingIcao24}
@@ -963,7 +1113,7 @@ function FlightTrackerInner({
             <ControlPanel
               airspaceAvailable={airspaceAvailable}
               activeCity={activeCity}
-              onSelectCity={setActiveCity}
+              onSelectCity={handleSelectLocation}
               activeStyle={mapStyle}
               onSelectStyle={setMapStyle}
               flights={displayFlights}
@@ -1091,6 +1241,7 @@ function FlightTrackerInner({
             >
               <MobileFlightToast
                 flight={displayFlight}
+                lost={flightLost}
                 onClose={handleDeselectFlight}
                 onToggleFpv={handleToggleFpv}
                 onToggleFollow={toggleFollow}
@@ -1099,6 +1250,40 @@ function FlightTrackerInner({
             </motion.div>
           )}
         </AnimatePresence>
+
+        {isMobile && followingIcao24 && followFlight && !fpvIcao24 && (
+          <FollowBar
+            flight={followFlight}
+            onStop={() => setFollowIcao24(null)}
+          />
+        )}
+
+        {callMiss && !fpvIcao24 && (
+          <div
+            className="pointer-events-auto absolute left-1/2 top-16 z-20 w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-lg border border-border bg-background px-4 py-3"
+            role="status"
+          >
+            <p className="text-small text-foreground">
+              {callMiss.ident} is not in the air yet, or is out of coverage.
+            </p>
+            {callMiss.route && (
+              <p className="mt-1 text-small text-muted-foreground">
+                Usual route {callMiss.route}
+              </p>
+            )}
+            <StatusPageLink ident={callMiss.ident} />
+            <button
+              type="button"
+              className="mt-2 text-small text-subtle"
+              onClick={() => {
+                setCallMiss(null);
+                syncCallToUrl(null);
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* Mobile airport card - self-contained bottom sheet with drag-to-dismiss */}
         <AnimatePresence>

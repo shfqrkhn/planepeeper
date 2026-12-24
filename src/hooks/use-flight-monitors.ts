@@ -276,11 +276,8 @@ export function useFlightMonitors(
       missingSinceRef.current = now;
       return;
     }
-    if (now - missingSinceRef.current >= 60_000) {
-      const timer = setTimeout(() => setSelectedIcao24(null), 0);
-      missingSinceRef.current = null;
-      return () => clearTimeout(timer);
-    }
+    // Keep the last card open. The page says the aircraft is no longer
+    // being received, rather than closing with no explanation.
   }, [selectedIcao24, selectedFlight, displayFlights, setSelectedIcao24]);
 
   // ── Repo stars ───────────────────────────────────────────────────

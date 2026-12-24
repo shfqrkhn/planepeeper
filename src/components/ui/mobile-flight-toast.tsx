@@ -48,7 +48,9 @@ import {
 import { headingToCardinal } from "@/lib/flight-utils";
 import { isFiniteNumber } from "@/lib/opensky-parsing";
 import { formatAirportCode } from "@/lib/route-lookup";
-import { lookupAirline, parseFlightNumber } from "@/lib/airlines";
+import { lookupAirline } from "@/lib/airlines";
+import { flightLabels } from "@/lib/flight-labels";
+import { StatusPageLink } from "@/components/ui/status-page-link";
 import { airlineLogoCandidates } from "@/lib/airline-logos";
 import {
   loadedAirlineLogoUrls,
@@ -72,6 +74,7 @@ type MobileFlightToastProps = {
   onToggleFollow?: (icao24: string) => void;
   /** Called when a press lands on the photo or header, to drag the card. */
   onGrab?: (event: React.PointerEvent) => void;
+  lost?: boolean;
 };
 
 const EMERGENCY_SQUAWKS = new Set(["7500", "7600", "7700"]);
@@ -258,10 +261,11 @@ export function MobileFlightToast({
   onToggleFpv,
   onToggleFollow,
   onGrab,
+  lost = false,
 }: MobileFlightToastProps) {
   const { settings } = useSettings();
   const airline = lookupAirline(flight.callsign);
-  const flightNum = airline ? parseFlightNumber(flight.callsign) : null;
+  const labels = flightLabels(flight.callsign);
 
   // Aircraft photos and details.
   const {
@@ -276,7 +280,7 @@ export function MobileFlightToast({
   const sources = formatAircraftDataSources(
     flight.provenance.contributingSources,
   );
-  const identity = formatAircraftIdentity(flight, details);
+  const identity = labels.primary || formatAircraftIdentity(flight, details);
   // Always filled, so registry details arriving later do not add a row.
   const airframeLine =
     [formatAircraftName(details), details.registration]
@@ -401,8 +405,8 @@ export function MobileFlightToast({
                 <OnGroundBadge onGround={flight.onGround} />
               </div>
               <p className="mt-1 truncate text-caption text-subtle">
+                {labels.secondary ? `${labels.secondary} · ` : ""}
                 {flight.icao24}
-                {flightNum ? ` · #${flightNum}` : ""}
               </p>
             </div>
 
@@ -453,12 +457,20 @@ export function MobileFlightToast({
               )}
             </div>
           )}
+          {lost && (
+            <p className="mt-3 text-small text-warning" role="status">
+              No longer receiving this aircraft
+            </p>
+          )}
         </div>
 
         <MobileRoute
           routeInfo={routeInfo}
           now={flight.provenance.responseTime}
         />
+        <div className="mx-4">
+          <StatusPageLink ident={flight.callsign} />
+        </div>
 
         {/* Metrics 4-column grid */}
         <div className="mx-4 mb-4 grid grid-cols-4 gap-1.5 rounded-lg border border-border bg-card p-1.5">

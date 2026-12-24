@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { canonicalizeCityRequest } from "./city-routing";
+import { canonicalizeCityRequest, findCityByCode } from "./city-routing";
 
 test("canonicalizeCityRequest normalizes aliases, case, and legacy city params", () => {
   assert.equal(canonicalizeCityRequest("nyc"), "/city/jfk");
@@ -12,6 +12,12 @@ test("canonicalizeCityRequest normalizes aliases, case, and legacy city params",
   );
   assert.equal(canonicalizeCityRequest("bom", "fpv=abc123"), null);
   assert.equal(canonicalizeCityRequest("zzz"), null);
+});
+
+test("findCityByCode accepts an ICAO airport code", () => {
+  const pearson = findCityByCode("CYYZ");
+  assert.equal(pearson?.iata, "YYZ");
+  assert.equal(findCityByCode("yyz")?.iata, "YYZ");
 });
 
 test("canonicalizeCityRequest preserves repeated query values from route params", () => {
