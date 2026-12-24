@@ -47,12 +47,13 @@ export function MapAttribution({
   useEffect(() => {
     const mq = window.matchMedia(`(min-width: ${SM_BREAKPOINT}px)`);
     const sync = () => setExpanded(mq.matches);
-    const raf = window.requestAnimationFrame(
-      SINGLE ? () => setExpanded(true) : sync,
-    );
-    if (SINGLE) {
-      foldTimer.current = window.setTimeout(() => setExpanded(mq.matches), FOLD_AFTER_MS);
-    }
+    // The fold is timed from the frame that opens the credit: a busy phone can
+    // hold that frame back for longer than the fold takes.
+    const open = () => {
+      setExpanded(true);
+      foldTimer.current = window.setTimeout(sync, FOLD_AFTER_MS);
+    };
+    const raf = window.requestAnimationFrame(SINGLE ? open : sync);
 
     mq.addEventListener("change", sync);
     return () => {
@@ -70,7 +71,8 @@ export function MapAttribution({
       if (
         window.innerWidth >= SM_BREAKPOINT ||
         !containerRef.current ||
-        containerRef.current.contains(e.target as Node)
+        // The path, not the target: the button tapped may be gone already.
+        e.composedPath().includes(containerRef.current)
       )
         return;
       setExpanded(false);
@@ -79,27 +81,29 @@ export function MapAttribution({
     return () => document.removeEventListener("click", handleClick);
   }, [expanded]);
 
+  const credit = expanded ? (
+    <ExpandedAttribution
+      key="expanded"
+      attributions={attributions}
+      mapName={
+      attributions[0]?.label === "OpenFreeMap"
+        ? "Backup"
+        : MAP_STYLES.find((s) => s.id === styleId)?.name
+    }
+      onCollapse={toggle}
+    />
+  ) : (
+    <CollapsedAttribution key="collapsed" onExpand={toggle} />
+  );
+
   return (
     <div
       ref={containerRef}
       className="pointer-events-none flex items-end justify-end"
     >
-      <AnimatePresence mode="wait">
-        {expanded ? (
-          <ExpandedAttribution
-            key="expanded"
-            attributions={attributions}
-            mapName={
-            attributions[0]?.label === "OpenFreeMap"
-              ? "Backup"
-              : MAP_STYLES.find((s) => s.id === styleId)?.name
-          }
-            onCollapse={toggle}
-          />
-        ) : (
-          <CollapsedAttribution key="collapsed" onExpand={toggle} />
-        )}
-      </AnimatePresence>
+      {/* The single-file page swaps at once: waiting for the old one to animate away
+          can leave the credit stuck open on a stalled phone. */}
+      {SINGLE ? credit : <AnimatePresence mode="wait">{credit}</AnimatePresence>}
     </div>
   );
 }

@@ -129,8 +129,9 @@ test("credits: a folding credit does not drop onto what is under it", async ({ p
   await page.goto(SUB_PATH);
   const credit = page.getByTestId("map-credit");
   await expect(credit).toBeVisible();
-  // Opened by hand, so the first-load fold cannot take it away before it is measured.
-  await page.getByRole("button", { name: "Collapse attribution" }).dispatchEvent("click");
+  // Opened by hand once the first-load fold is over, so nothing takes it away
+  // before it is measured, and no tap lands as it folds.
+  await expect(credit).toBeHidden({ timeout: 15_000 });
   await page.getByRole("button", { name: "Show map attribution" }).click();
   await expect(credit).toBeVisible();
   // Let the opening animation settle, then follow the credit while it closes.
@@ -162,4 +163,25 @@ test("credits: the map controls stay put when the credit folds", async ({ page }
   await expect(mapCredit(page)).toBeHidden({ timeout: 10_000 });
   await page.waitForTimeout(500);
   expect((await controls.boundingBox())!.y).toBeCloseTo(before.y, 0);
+});
+
+// An animation that never ends, as on a stalled phone, must not keep the credit open.
+test("credits: folding does not wait for an animation to finish", async ({ page }) => {
+  await page.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (run) =>
+      (window as unknown as { held?: boolean }).held ? 0 : frame(run);
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const animation = animate.apply(this, args);
+      if ((window as unknown as { held?: boolean }).held) animation.pause();
+      return animation;
+    };
+  });
+  await open(page);
+  await expect(mapCredit(page)).toBeVisible();
+  await page.evaluate(() => ((window as unknown as { held: boolean }).held = true));
+  await page.getByRole("button", { name: "Collapse attribution" }).dispatchEvent("click");
+  await expect(page.getByRole("button", { name: "Show map attribution" })).toBeAttached();
+  await expect(mapCredit(page)).toHaveCount(0);
 });

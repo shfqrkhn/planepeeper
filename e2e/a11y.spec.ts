@@ -23,10 +23,10 @@ async function open(page: Page) {
   await expect(count(page)).toHaveText("4", { timeout: 20_000 });
 }
 
-// The credit is also closed for a moment before it first opens, so wait past that.
+// The credit is also closed before it first opens, so wait for it to open first.
 const foldedCredit = async (page: Page) => {
   await page.waitForFunction(() => performance.now() > 6_000);
-  await expect(page.getByRole("button", { name: "Show map attribution" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Show map attribution" })).toBeVisible({ timeout: 15_000 });
 };
 
 const fold = (page: Page) => page.getByRole("button", { name: "Map controls" });
@@ -224,4 +224,19 @@ test("a11y: notch areas stay clear", async ({ page, browserName }) => {
     })
     .toBeLessThanOrEqual(page.viewportSize()!.height - 34);
   await expect(close).toBeVisible();
+});
+
+// A busy phone can hold the first frame back past the fold.
+test("a11y: the credit still folds when the first frame comes late", async ({ page }) => {
+  await page.addInitScript(() => {
+    const frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (run) =>
+      performance.now() > 8_000
+        ? frame(run)
+        : window.setTimeout(() => frame(run), 8_000 - performance.now());
+  });
+  await page.setViewportSize(SIZES[0]);
+  await open(page);
+  await page.waitForFunction(() => performance.now() > 15_000, null, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Show map attribution" })).toBeVisible({ timeout: 10_000 });
 });
