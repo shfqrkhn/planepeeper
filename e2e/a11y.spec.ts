@@ -23,8 +23,11 @@ async function open(page: Page) {
   await expect(count(page)).toHaveText("4", { timeout: 20_000 });
 }
 
-const foldedCredit = (page: Page) =>
-  expect(page.getByRole("button", { name: "Show map attribution" })).toBeVisible({ timeout: 10_000 });
+// The credit is also closed for a moment before it first opens, so wait past that.
+const foldedCredit = async (page: Page) => {
+  await page.waitForFunction(() => performance.now() > 6_000);
+  await expect(page.getByRole("button", { name: "Show map attribution" })).toBeVisible({ timeout: 10_000 });
+};
 
 const fold = (page: Page) => page.getByRole("button", { name: "Map controls" });
 
@@ -96,15 +99,7 @@ test("a11y: the map comes first at 360x640", async ({ page }) => {
   await page.setViewportSize(SIZES[0]);
   await open(page);
   await foldedCredit(page);
-  // Name what is in the way: fonts differ between machines.
-  const inTheWay = await page.evaluate(() =>
-    [...document.querySelectorAll("button, a, [role=status], h1, p")]
-      .map((el) => ({ el, r: el.getBoundingClientRect() }))
-      .filter(({ r }) => r.width && r.height)
-      .map(({ el, r }) => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} ${(el.getAttribute("aria-label") ?? el.textContent ?? "").slice(0, 60)}`)
-      .join(" | "),
-  );
-  expect(await covered(page), inTheWay).toBeLessThanOrEqual(0.2);
+  expect(await covered(page)).toBeLessThanOrEqual(0.2);
 });
 
 test("a11y: every control can be hit, upright and sideways", async ({ page }) => {
