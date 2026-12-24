@@ -234,11 +234,32 @@ function GroupDivider() {
   return <div className="mx-auto my-0.5 h-px w-6 bg-border" />;
 }
 
+/** Fly to my location on its own, for phones, where the column is folded away. */
+export function LocateButton() {
+  const { flyToMe, locating } = useGeolocation();
+  return (
+    <button
+      type="button"
+      className="aeris-press pointer-events-auto grid size-10 place-items-center rounded-full border border-border bg-background text-subtle"
+      aria-label="Fly to my location"
+      onClick={() => {
+        toast("Finding you. The map's providers can tell which area is on screen.");
+        flyToMe();
+      }}
+    >
+      <Locate className={`size-4 ${locating ? "animate-pulse" : ""}`} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** The map's camera buttons. Pages can show only some `groups`, in the usual order. */
 export function CameraControls({
   groups = ALL_GROUPS,
+  locate = true,
 }: {
   groups?: readonly CameraControlGroup[];
+  /** False where LocateButton is shown instead. */
+  locate?: boolean;
 } = {}) {
   const { flyToMe, locating } = useGeolocation();
   const {
@@ -247,6 +268,7 @@ export function CameraControls({
     supported: fsSupported,
     mounted,
   } = useFullscreen();
+  const fullscreen = shouldRenderFullscreenToggle(mounted, fsSupported);
 
   const sections: Record<CameraControlGroup, React.ReactNode> = {
     zoom: (
@@ -284,21 +306,23 @@ export function CameraControls({
     ),
     place: (
       <>
-        <ActionButton
-          label="Fly to my location"
-          hint={
-            locating
-              ? "Finding you…"
-              : "The map's providers can tell which area is on screen"
-          }
-          onClick={flyToMe}
-        >
-          <Locate className={`h-3.5 w-3.5 ${locating ? "animate-pulse" : ""}`} />
-        </ActionButton>
+        {locate && (
+          <ActionButton
+            label="Fly to my location"
+            hint={
+              locating
+                ? "Finding you…"
+                : "The map's providers can tell which area is on screen"
+            }
+            onClick={flyToMe}
+          >
+            <Locate className={`h-3.5 w-3.5 ${locating ? "animate-pulse" : ""}`} />
+          </ActionButton>
+        )}
 
-        {shouldRenderFullscreenToggle(mounted, fsSupported) && (
+        {fullscreen && (
           <>
-            <Divider />
+            {locate && <Divider />}
             <ActionButton
               label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
               onClick={toggleFullscreen}
@@ -315,7 +339,10 @@ export function CameraControls({
     ),
   };
 
-  const shown = ALL_GROUPS.filter((group) => groups.includes(group));
+  // A phone that cannot go fullscreen has nothing left in the last group.
+  const shown = ALL_GROUPS.filter(
+    (group) => groups.includes(group) && (group !== "place" || locate || fullscreen),
+  );
   // Tilt and turn are left to two fingers on a phone held sideways, where
   // the full column would run off the top of the screen; kept when they are
   // all there is.

@@ -2,6 +2,7 @@
 
 import { ChevronDown, X } from "lucide-react";
 import type { Airport } from "@/lib/airports";
+import { drizzleDivaUrl } from "@/single/weather-link";
 import { decodeFltCat } from "./formatters";
 import type { MetarData } from "./types";
 
@@ -34,6 +35,16 @@ export function CardHeader({ airport, icao, metar, sheet }: Props) {
             <span className={fltCat.color}> · {fltCat.label}</span>
           )}
         </p>
+        {process.env.NEXT_PUBLIC_SINGLE === "1" && (
+          <a
+            className="mt-2 inline-flex min-h-11 items-center rounded-full border border-border px-4 text-small text-foreground transition-colors hover:bg-card"
+            href={drizzleDivaUrl(airport)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Forecast in DrizzleDiva
+          </a>
+        )}
       </div>
 
       {sheet && (

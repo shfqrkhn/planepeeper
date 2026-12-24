@@ -41,7 +41,7 @@ import {
   type AerisLeftPanel,
 } from "@/components/ui/aeris-left-sidebar";
 import { AltitudeLegend } from "@/components/ui/altitude-legend";
-import { CameraControls } from "@/components/ui/camera-controls";
+import { CameraControls, LocateButton } from "@/components/ui/camera-controls";
 import { MapControlsFold, useSmallScreen } from "@/components/ui/map-controls-fold";
 import { MapToggles } from "@/components/ui/map-toggles";
 import { StatusBar } from "@/components/ui/status-bar";
@@ -1026,6 +1026,7 @@ function FlightTrackerInner({
           <div
             className={`pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] right-3 mb-3 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4 sm:mb-0 ${process.env.NEXT_PUBLIC_SINGLE === "1" ? "max-sm:pb-7" : ""}`}
           >
+            {smallScreen && <LocateButton />}
             <MapControlsFold small={smallScreen}>
               {smallScreen && (
                 <div className="pointer-events-auto">
@@ -1033,7 +1034,7 @@ function FlightTrackerInner({
                 </div>
               )}
               <div className="pointer-events-auto">
-                <CameraControls />
+                <CameraControls locate={!smallScreen} />
               </div>
               <div className="pointer-events-auto">
                 <AltitudeLegend dark={mapStyle.dark} />

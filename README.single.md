@@ -47,7 +47,8 @@ build with `AERIS_SINGLE_BACKUP=off`. Never use the app for navigation or safety
 ## Weekly check
 
 `single-weekly.yml` asks each service once a week whether it is up and still answers browsers, and checks the
-shipped packages for new flaws. A failure opens an issue (turn Issues on in the fork, and enable this workflow on its Actions page: a fork starts with schedules off). By hand:
+shipped packages for new flaws. It also opens one issue for each new Aeris version (read from its
+`package.json`; merging stays by hand). A failure opens an issue (turn Issues on in the fork, and enable this workflow on its Actions page: a fork starts with schedules off). By hand:
 `node tools/single/check-services.mjs`.
 
 ## Licence
@@ -57,6 +58,11 @@ AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (Abo
 ## Versions
 
 The number is the Aeris version the build started from, then our own count.
+
+### 0.9.0-single.2
+
+On a phone, "Fly to my location" is on the screen without opening the map controls. A link leads back to
+Ōmnevum, the forecast link is at the top of each airport's card, and the weekly check reports a new Aeris.
 
 ### 0.9.0-single.1
 

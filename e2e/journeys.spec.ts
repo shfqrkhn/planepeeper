@@ -202,6 +202,25 @@ test("sideways, the side panel's close button covers no words of the aircraft", 
   expect(words).toBeLessThanOrEqual((await close.boundingBox())!.x + 1);
 });
 
+test("journeys: one tap finds me, without opening the map controls", async ({ page }) => {
+  // The test server is not a secure origin, so the browser itself would refuse.
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (ok) =>
+      ok({ coords: { latitude: 51.47, longitude: -0.45, accuracy: 10 } } as GeolocationPosition);
+  });
+  await mockFeed(page);
+  await page.goto(SUB_PATH);
+  await page.getByRole("button", { name: "Fly to my location" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "map's providers can tell" })).toBeVisible();
+  await expect(page.getByText("London").first()).toBeVisible();
+});
+
+test("journeys: a link leads back to Ōmnevum", async ({ page }) => {
+  await mockFeed(page);
+  await page.goto(SUB_PATH);
+  await expect(page.getByRole("link", { name: "Ōmnevum" })).toHaveAttribute("href", "https://shfqrkhn.github.io/");
+});
+
 test("journeys: the airport card links to the weather there", async ({ page }) => {
   // One aircraft, well north of the dot: a tap on an aircraft over it is its own.
   await mockFeed(page, { sky: [{ ...SKY[0], dlat: 0.2 }] });
@@ -219,8 +238,13 @@ test("journeys: the airport card links to the weather there", async ({ page }) =
   }).toPass({ timeout: 30_000 });
   await page.mouse.click(width / 2, height / 2);
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await card.getByRole("tab", { name: "Info" }).click();
+  // In the header, so it is there on every tab without looking for it.
   const link = card.getByRole("link", { name: "Forecast in DrizzleDiva" });
+  for (const tab of ["Flights", "Weather", "Info"]) {
+    await card.getByRole("tab", { name: tab }).click();
+    await expect(link).toBeInViewport();
+  }
+  expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await expect(link).toHaveAttribute(
     "href",
     /^https:\/\/shfqrkhn\.github\.io\/apps\/drizzlediva-weather\/#at=[-\d.]+,[-\d.]+&name=San%20Francisco[^&]*&cc=US&iata=SFO$/,

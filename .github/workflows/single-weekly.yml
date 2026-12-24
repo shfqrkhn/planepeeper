@@ -1,7 +1,8 @@
 name: PlanePeeper weekly check
 
 # Are the services the app leans on still up and open to browsers, and has a
-# flaw turned up in the code it ships? Opens an issue when not. GitHub pauses
+# flaw turned up in the code it ships? Opens an issue when not, and one when
+# Aeris moves to a new version. GitHub pauses
 # a schedule after 60 days without activity in the repository.
 on:
   schedule:
@@ -46,6 +47,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run check:shipped 2>&1 | tee "$RUNNER_TEMP/shipped.txt"
         shell: bash
+      - name: New Aeris version
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node tools/single/check-upstream.mjs
       - name: Report
         if: failure()
         env:

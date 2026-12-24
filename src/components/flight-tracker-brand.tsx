@@ -15,6 +15,15 @@ const SOURCE_URL =
 export function Brand() {
   return (
     <div className="flex flex-col">
+      {/* Above the name, so its tap area does not run into the link below it. */}
+      {process.env.NEXT_PUBLIC_SINGLE === "1" && (
+        <a
+          className="-mt-3 -mb-3.5 self-start pt-3 pb-3.5 text-micro text-subtle underline underline-offset-2"
+          href="https://shfqrkhn.github.io/"
+        >
+          Ōmnevum
+        </a>
+      )}
       <h1 className="aeris-wordmark text-muted-foreground">PlanePeeper</h1>
       <a
         className="-my-[13px] py-[13px] text-micro text-subtle underline underline-offset-2"
