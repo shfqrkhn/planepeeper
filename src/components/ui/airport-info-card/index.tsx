@@ -7,6 +7,7 @@ import type { AirportBoardData } from "@/hooks/use-airport-board";
 import type { Airport } from "@/lib/airports";
 import { findNearbyAtcFeeds, iataToIcao } from "@/lib/atc-lookup";
 import { getRunways } from "@/lib/airport-runways";
+import { drizzleDivaUrl } from "@/single/weather-link";
 import type { UseAtcStreamReturn } from "@/hooks/use-atc-stream";
 import { useSettings } from "@/hooks/use-settings";
 import { ArrDepTabs, type ArrDepTab } from "./arr-dep-tabs";
@@ -230,6 +231,16 @@ export function AirportInfoCard({
                 <AtcFrequencies feeds={airportFeeds.feeds} atc={atc} />
               )}
               <Coordinates lat={airport.lat} lng={airport.lng} />
+              {process.env.NEXT_PUBLIC_SINGLE === "1" && (
+                <a
+                  className="flex min-h-10 items-center text-small text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                  href={drizzleDivaUrl(airport)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Forecast in DrizzleDiva
+                </a>
+              )}
             </TabsContent>
           </Tabs>
         </div>

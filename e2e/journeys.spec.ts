@@ -201,3 +201,27 @@ test("sideways, the side panel's close button covers no words of the aircraft", 
       parseFloat(getComputedStyle(el.parentElement!.parentElement!).paddingRight));
   expect(words).toBeLessThanOrEqual((await close.boundingBox())!.x + 1);
 });
+
+test("journeys: the airport card links to the weather there", async ({ page }) => {
+  await mockFeed(page);
+  await open(page);
+  // The city's airport dot is in the middle of the view.
+  const card = page.getByRole("region", { name: "Airport details" });
+  const { width, height } = page.viewportSize()!;
+  // Pointing at the dot names it, which shows the map is ready for the tap.
+  await expect(async () => {
+    // The camera may still be on its way: leave the dot and come back.
+    await page.mouse.move(2, height / 3);
+    await page.mouse.move(width / 2, height / 2);
+    await expect(page.locator(".maplibregl-popup")).toContainText("SFO", { timeout: 500 });
+  }).toPass({ timeout: 30_000 });
+  await page.mouse.click(width / 2, height / 2);
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.getByRole("tab", { name: "Info" }).click();
+  const link = card.getByRole("link", { name: "Forecast in DrizzleDiva" });
+  await expect(link).toHaveAttribute(
+    "href",
+    /^https:\/\/shfqrkhn\.github\.io\/apps\/drizzlediva-weather\/#at=[-\d.]+,[-\d.]+&name=San%20Francisco[^&]*&cc=US&iata=SFO$/,
+  );
+  await expect(link).toHaveAttribute("rel", "noreferrer");
+});
