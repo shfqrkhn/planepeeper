@@ -22,6 +22,13 @@ describe("weekly service check", () => {
     assert.deepEqual(await checkServices(async () => reply(429, null)), []);
   });
 
+  it("does not fail on the main feed refusing a server, which it does to GitHub", async () => {
+    const faults = await checkServices(async (url: string) => reply(url.includes("freeflightmap") ? 403 : 200));
+    assert.deepEqual(faults, []);
+    const others = await checkServices(async (url: string) => reply(url.includes("freeflightmap") ? 200 : 403));
+    assert.equal(others.length, SERVICES.length - 1);
+  });
+
   it("names a service that is down, unreachable or closed to browsers", async () => {
     for (const [answer, word] of [
       [async () => reply(503), "503"],

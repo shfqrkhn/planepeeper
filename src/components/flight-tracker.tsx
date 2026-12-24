@@ -927,7 +927,7 @@ function FlightTrackerInner({
       <div className="pointer-events-none absolute bottom-[env(safe-area-inset-bottom,0px)] left-[env(safe-area-inset-left,0px)] right-[env(safe-area-inset-right,0px)] top-[env(safe-area-inset-top,0px)] z-10">
         {!fpvIcao24 && (
           <div
-            className="aeris-left-chrome pointer-events-auto absolute left-3 top-3 flex items-center gap-3 sm:left-4 sm:top-4"
+            className={`aeris-left-chrome ${process.env.NEXT_PUBLIC_SINGLE === "1" ? "pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto" : "pointer-events-auto"} absolute left-3 top-3 flex items-center gap-3 sm:left-4 sm:top-4`}
             data-panel-open={desktopLeftPanelOpen}
           >
             <Brand />

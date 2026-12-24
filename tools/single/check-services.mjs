@@ -3,7 +3,8 @@
 import { pathToFileURL } from "node:url";
 
 export const SERVICES = [
-  { name: "FreeFlightMap", url: "https://api.freeflightmap.com/v1/health" },
+  // Refuses GitHub's servers with 403 while serving visitors, so that says nothing.
+  { name: "FreeFlightMap", url: "https://api.freeflightmap.com/v1/health", refusesServers: true },
   { name: "AvioADSB", url: "https://avioadsb.org/v1/point/51.47/-0.45/1", backup: true },
   { name: "OpenFreeMap", url: "https://tiles.openfreemap.org/styles/dark" },
   { name: "CARTO", url: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" },
@@ -28,6 +29,10 @@ export async function checkServices(fetch = globalThis.fetch, { backup = true } 
       await response.body?.cancel();
       const allowed = response.headers.get("access-control-allow-origin");
       if (response.status === 429) continue;
+      if (response.status === 403 && service.refusesServers) {
+        console.log(`${service.name}: refused this machine (HTTP 403), not checked`);
+        continue;
+      }
       if (!response.ok) faults.push(`${service.name}: HTTP ${response.status}`);
       else if (allowed !== "*" && allowed !== ORIGIN) faults.push(`${service.name}: no longer open to browsers`);
     } catch (error) {
