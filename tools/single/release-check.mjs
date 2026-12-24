@@ -34,7 +34,8 @@ need(notes.includes(version), `README.single.md has no notes for ${version}`);
 
 const page = build();
 need(sha256(page) === sha256(build()), "two builds of the same source differ");
-need(page.includes("<title>PlanePeeper - unofficial build of Aeris</title>"), "the page title is not PlanePeeper's");
+need(page.includes("<title>PlanePeeper</title>"), "the page title is not PlanePeeper's");
+need(page.includes("https://github.com/kewonit/aeris"), "the page does not credit Aeris in About");
 need(page.includes(version), "the page does not show its version");
 need(!page.includes("api.flyitalyadsb.com"), "the page still names a feed that needs a key");
 const source = process.env.AERIS_SOURCE_URL;

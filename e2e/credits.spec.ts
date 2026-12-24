@@ -15,12 +15,9 @@ test("credits: the page says what it is and whose work it shows", async ({ page 
   const noErrors = watchErrors(page);
   await open(page);
   await expect(count(page)).toBeVisible({ timeout: 20_000 });
-  await expect(page).toHaveTitle(/^PlanePeeper/);
+  await expect(page).toHaveTitle("PlanePeeper");
   await expect(page.getByRole("heading", { name: "PlanePeeper" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "unofficial build of Aeris" })).toHaveAttribute(
-    "href",
-    "https://github.com/kewonit/aeris",
-  );
+  await expect(page.getByText(/unofficial build of Aeris/i)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Flight data feed: FreeFlightMap/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "data: FreeFlightMap" })).toHaveAttribute("href", "https://freeflightmap.com");
   await expect(mapCredit(page)).toContainText("Dark map");
@@ -61,6 +58,10 @@ test("credits: About names the feeds used, the source and every licence", async 
   );
   await expect(about).toContainText("7 days");
   await expect(about).toContainText("Changed from Aeris since December 2026");
+  await expect(about.getByRole("link", { name: "Aeris", exact: true })).toHaveAttribute(
+    "href",
+    "https://github.com/kewonit/aeris",
+  );
   await expect(about).toContainText("callsign");
   await expect(about.getByRole("link", { name: "adsbdb" })).toHaveAttribute("href", "https://www.adsbdb.com");
   await expect(about.getByRole("link", { name: "Virtual Radar Server standing data" })).toHaveAttribute(

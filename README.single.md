@@ -59,6 +59,10 @@ AGPL-3.0, as Aeris. The page lists the notices of everything packed into it (Abo
 
 The number is the Aeris version the build started from, then our own count.
 
+### 0.9.0-single.3
+
+Keep the main map screen minimalist: move the Aeris credit out of the header and page title into About.
+
 ### 0.9.0-single.2
 
 On a phone, "Fly to my location" is on the screen without opening the map controls. A link leads back to

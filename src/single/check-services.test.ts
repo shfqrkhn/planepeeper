@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { SERVICES, checkServices } from "../../tools/single/check-services.mjs";
+import { SERVICES, checkServices, formatServiceSummary } from "../../tools/single/check-services.mjs";
 
 const reply = (status: number, origin: string | null = "*") =>
   new Response(null, { status, headers: origin ? { "access-control-allow-origin": origin } : {} });
@@ -45,5 +45,12 @@ describe("weekly service check", () => {
     const asked: string[] = [];
     await checkServices(async (url: string) => (asked.push(url), reply(200)), { backup: false });
     assert.ok(!asked.some((url) => url.includes("avioadsb")));
+  });
+
+  it("reports skipped 403 services in the summary instead of claiming all answered", async () => {
+    const summary = formatServiceSummary([], ["FreeFlightMap (HTTP 403)"]);
+    assert.ok(summary.includes("FreeFlightMap (HTTP 403)"), summary);
+    assert.ok(!summary.includes("All services answer browsers"), summary);
+    assert.equal(formatServiceSummary([], []), "All services answer browsers.");
   });
 });

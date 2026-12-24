@@ -13,11 +13,20 @@ export const SERVICES = [
 // Any web origin will do; the services answer all of them or none.
 const ORIGIN = "https://example.github.io";
 
+export function formatServiceSummary(faults, unverified = []) {
+  if (faults.length) return faults.join("\n");
+  if (unverified.length) {
+    return `Checked services OK (unverified from this runner: ${unverified.join(", ")}).`;
+  }
+  return "All services answer browsers.";
+}
+
 /**
  * @param {(url: string, init: RequestInit) => Promise<Response>} [fetch]
+ * @param {{ backup?: boolean, unverified?: string[] }} [options]
  * @returns {Promise<string[]>} one line for each service that is not usable
  */
-export async function checkServices(fetch = globalThis.fetch, { backup = true } = {}) {
+export async function checkServices(fetch = globalThis.fetch, { backup = true, unverified = [] } = {}) {
   const faults = [];
   for (const service of SERVICES) {
     if (service.backup && !backup) continue;
@@ -30,6 +39,7 @@ export async function checkServices(fetch = globalThis.fetch, { backup = true } 
       const allowed = response.headers.get("access-control-allow-origin");
       if (response.status === 429) continue;
       if (response.status === 403 && service.refusesServers) {
+        unverified.push(`${service.name} (HTTP 403)`);
         console.log(`${service.name}: refused this machine (HTTP 403), not checked`);
         continue;
       }
@@ -43,8 +53,12 @@ export async function checkServices(fetch = globalThis.fetch, { backup = true } 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  checkServices(globalThis.fetch, { backup: process.env.AERIS_SINGLE_BACKUP !== "off" }).then((faults) => {
-    console.log(faults.length ? faults.join("\n") : "All services answer browsers.");
+  const unverified = [];
+  checkServices(globalThis.fetch, {
+    backup: process.env.AERIS_SINGLE_BACKUP !== "off",
+    unverified,
+  }).then((faults) => {
+    console.log(formatServiceSummary(faults, unverified));
     process.exitCode = faults.length ? 1 : 0;
   });
 }

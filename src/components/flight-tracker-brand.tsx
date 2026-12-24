@@ -25,14 +25,16 @@ export function Brand() {
         </a>
       )}
       <h1 className="aeris-wordmark text-muted-foreground">PlanePeeper</h1>
-      <a
-        className="-my-[13px] py-[13px] text-micro text-subtle underline underline-offset-2"
-        href={GITHUB_REPO_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        unofficial build of Aeris
-      </a>
+      {process.env.NEXT_PUBLIC_SINGLE !== "1" && (
+        <a
+          className="-my-[13px] py-[13px] text-micro text-subtle underline underline-offset-2"
+          href={GITHUB_REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          unofficial build of Aeris
+        </a>
+      )}
       {process.env.NEXT_PUBLIC_SINGLE === "1" && <FeedCredit compact />}
     </div>
   );

@@ -9,7 +9,7 @@ export function FeedCredit({ compact }: { compact?: boolean }) {
   if (compact) {
     return (
       <a
-        className="-mb-[13px] mt-2 py-[13px] text-micro text-subtle underline underline-offset-2"
+        className="-mb-[13px] -mt-[9px] self-start py-[13px] text-micro text-subtle underline underline-offset-2"
         href={feed.url}
         target="_blank"
         rel="noreferrer"
